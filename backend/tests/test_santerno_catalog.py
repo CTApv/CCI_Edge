@@ -15,6 +15,18 @@ from app.services.inverter_profile_resolver import inverter_profile_resolver
 
 
 class SanternoCatalogTests(unittest.TestCase):
+    def test_native_tcp_profile_resolves_with_santerno_registers(self) -> None:
+        model = inverter_profile_resolver.find_catalog_model(
+            brand=SANTERNO_BRAND, model="SUNWAY TG", protocol="modbus_tcp", transport="tcp",
+        )
+        self.assertIsNotNone(model)
+        assert model is not None
+        self.assertEqual(model.protocol, "modbus_tcp")
+        self.assertEqual(model.defaults["port"], 502)
+        self.assertEqual(model.defaults["test_register"], 476)
+        self.assertEqual({p.key: p.address for p in model.telemetry_points}["active_power_kw"], 1653)
+        self.assertEqual({p.key: p.address for p in model.command_points}["active_power_limit"], 918)
+
     def test_register_map_matches_sunway_tg_manual_for_dashboard_points(self) -> None:
         model = build_santerno_models("modbus_rtu", "serial")[0]
         telemetry_points = {point.key: point for point in model.telemetry_points}

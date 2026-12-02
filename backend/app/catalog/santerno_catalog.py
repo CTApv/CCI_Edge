@@ -188,7 +188,7 @@ def build_santerno_commands() -> list[InverterPoint]:
 
 
 def build_santerno_models(protocol: str, transport: str) -> list[InverterModel]:
-    if protocol != "modbus_rtu" or transport != "serial":
+    if (protocol, transport) not in {("modbus_rtu", "serial"), ("modbus_tcp", "tcp")}:
         return []
 
     return [
@@ -198,12 +198,14 @@ def build_santerno_models(protocol: str, transport: str) -> list[InverterModel]:
             protocol=protocol,
             transport=transport,
             defaults={
-                "port": "COM1",
-                "slave_id": 1,
-                "baud_rate": 38400,
-                "parity": "N",
-                "stop_bits": 2,
-                "byte_size": 8,
+                **({"port": 502, "unit_id": 1} if transport == "tcp" else {
+                    "port": "COM1",
+                    "slave_id": 1,
+                    "baud_rate": 38400,
+                    "parity": "N",
+                    "stop_bits": 2,
+                    "byte_size": 8,
+                }),
                 "timeout_seconds": 1.0,
                 "retries": 1,
                 "poll_interval_seconds": 15,
@@ -214,7 +216,7 @@ def build_santerno_models(protocol: str, transport: str) -> list[InverterModel]:
                 "max_registers_per_request": 32,
             },
             features=[
-                "modbus rtu",
+                "modbus tcp" if protocol == "modbus_tcp" else "modbus rtu",
                 "telemetry",
                 "active power control",
                 "grid power control",
