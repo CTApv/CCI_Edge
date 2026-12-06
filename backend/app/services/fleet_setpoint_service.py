@@ -169,6 +169,7 @@ class FleetSetpointService:
         normalized_value = self._normalize_percent(value)
         updated_at = self._utc_now()
         updated = False
+        rejected_reason = None
         with get_connection() as connection:
             current_row = connection.execute(
                 """
@@ -183,13 +184,12 @@ class FleetSetpointService:
                 None if current_row is None else current_row["active_power_limit_percent"]
             )
             if not self._can_override_source(current_source, source, current_target is not None):
+                rejected_reason = (
+                    f"Comando ignorato: la sorgente {source} ha priorita inferiore "
+                    f"alla sorgente attiva {current_source}."
+                )
                 self._record_rejected_source_locked(
-                    connection,
-                    source=source,
-                    reason=(
-                        f"Comando ignorato: la sorgente {source} ha priorita inferiore "
-                        f"alla sorgente attiva {current_source}."
-                    ),
+                    connection, source=source, reason=rejected_reason,
                 )
             elif (
                 current_source == source
@@ -219,6 +219,9 @@ class FleetSetpointService:
                 )
                 updated = True
 
+        if rejected_reason is not None:
+            self._record_rejected_source_event(source=source, reason=rejected_reason)
+
         if updated:
             logger.info(
                 "Updated fleet active power limit to %.1f%% via %s",
@@ -243,6 +246,7 @@ class FleetSetpointService:
     def clear_active_power_limit_percent(self, *, source: str) -> FleetControlState:
         updated_at = self._utc_now()
         cleared = False
+        rejected_reason = None
         with get_connection() as connection:
             current_row = connection.execute(
                 """
@@ -257,13 +261,12 @@ class FleetSetpointService:
                 None if current_row is None else current_row["active_power_limit_percent"]
             )
             if not self._can_override_source(current_source, source, current_target is not None):
+                rejected_reason = (
+                    f"Clear ignorato: la sorgente {source} ha priorita inferiore "
+                    f"alla sorgente attiva {current_source}."
+                )
                 self._record_rejected_source_locked(
-                    connection,
-                    source=source,
-                    reason=(
-                        f"Clear ignorato: la sorgente {source} ha priorita inferiore "
-                        f"alla sorgente attiva {current_source}."
-                    ),
+                    connection, source=source, reason=rejected_reason,
                 )
             else:
                 connection.execute(
@@ -285,6 +288,9 @@ class FleetSetpointService:
                     ),
                 )
                 cleared = True
+
+        if rejected_reason is not None:
+            self._record_rejected_source_event(source=source, reason=rejected_reason)
 
         if cleared:
             logger.info("Cleared fleet active power limit via %s", source)
@@ -679,6 +685,9 @@ class FleetSetpointService:
             ),
         )
         logger.info("%s", reason)
+
+    def _record_rejected_source_event(self, *, source: str, reason: str) -> None:
+        # Commit the state transaction before the audit opens a SQLite writer.
         runtime_event_service.record_event(
             category="setpoint",
             level="warning",

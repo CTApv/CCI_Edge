@@ -6529,6 +6529,13 @@ export default function App() {
         return;
       }
       setFleetControl(nextFleetControl);
+      if (nextFleetControl.active_power_limit_percent !== null) {
+        setFleetSetpointActionError(
+          nextFleetControl.source_policy.last_rejected_reason ??
+            "Il setpoint resta attivo: controlla la sorgente di comando.",
+        );
+      }
+
       setFleetSetpointInputDirty(false);
       void refreshFleetControlStatus();
       void loadDashboardData(false);
