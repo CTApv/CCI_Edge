@@ -1,3 +1,5 @@
+from app.catalog.solaredge_catalog import POWER_DRIVER
+from app.services.solaredge_power_service import solaredge_power_service
 from app.catalog.fimer_pvs_catalog import PVS_DRIVER
 from app.services.fimer_pvs_service import fimer_pvs_service, is_pvs_device
 from app.catalog.xantrex_gt500_catalog import GT500_GATEWAY_DRIVER, GT500_E_MODELS, is_gt500_family
@@ -216,6 +218,9 @@ class InverterIoService:
         point: InverterPoint,
         value: float,
     ) -> CommandWriteResult:
+        if getattr(device, "brand", "") == "SolarEdge" or point.protocol_meta.get("driver") == POWER_DRIVER:
+            result = solaredge_power_service.write(device, point, value)
+            return CommandWriteResult(result.success, result.diagnostics, result.error)
         if is_ra1_device(device) or point.protocol_meta.get("driver") in {RA1_DRIVER,"sinvert_ra1_manual"}:
             return CommandWriteResult(False,{"stub_mode":False,"driver":RA1_DRIVER,
                 "write_attempted":False,"write_accepted":False,"physical_execution_confirmed":False,
@@ -266,6 +271,8 @@ class InverterIoService:
         point: InverterPoint,
         value: float,
     ) -> tuple[object, ...] | None:
+        if getattr(device, "brand", "") == "SolarEdge" or point.protocol_meta.get("driver") == POWER_DRIVER:
+            return None
         if is_pvs_device(device):
             return None
         if is_gt500_family(getattr(device, "brand", ""), getattr(device, "model", "")):
@@ -329,6 +336,8 @@ class InverterIoService:
         point: InverterPoint,
         value: float,
     ) -> CommandWriteResult:
+        if getattr(device, "brand", "") == "SolarEdge" or point.protocol_meta.get("driver") == POWER_DRIVER:
+            return CommandWriteResult(False, {"stub_mode": False, "write_attempted": False, "broadcast": True}, "SolarEdge richiede comandi indirizzati con rilettura.")
         if is_pvs_device(device):
             return CommandWriteResult(False, {"stub_mode": False, "write_attempted": False, "broadcast": True}, "PVS richiede identificazione e rilettura; broadcast escluso.")
         if is_gt500_family(getattr(device, "brand", ""), getattr(device, "model", "")):

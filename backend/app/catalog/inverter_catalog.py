@@ -1,3 +1,4 @@
+from app.catalog.solaredge_catalog import build_solaredge_models
 from app.catalog.fimer_pvs_catalog import build_fimer_pvs_models
 from app.catalog.fronius_verto_catalog import build_fronius_verto_models
 from app.catalog.sma_stp60_catalog import build_sma_stp60_models
@@ -3568,6 +3569,7 @@ INVERTER_CATALOG: list[InverterModel] = [
 
 
 INVERTER_CATALOG += build_santerno_models("modbus_tcp", "tcp")
+INVERTER_CATALOG += build_solaredge_models()
 INVERTER_CATALOG += build_sinvert_s7_models()
 INVERTER_CATALOG += build_sinvert_ra1_models()
 INVERTER_CATALOG += build_fimer_pvs_models("modbus_tcp", "tcp") + build_fimer_pvs_models("modbus_rtu", "serial")
