@@ -8,6 +8,19 @@ from pymodbus.exceptions import ModbusIOException
 from app.services.connection_manager import ConnectionManager, RtuResponseError
 
 
+class RtuReceiveDeadlineTests(unittest.TestCase):
+    def test_continuous_noise_stops_at_response_deadline(self):
+        from app.services.connection_manager import ModbusSerialClient
+        client = ModbusSerialClient(port="COM1", timeout=1)
+        client._response_deadline = 11
+        with patch("app.services.connection_manager.monotonic", side_effect=[10, 11]), patch(
+            "app.services.connection_manager.BaseModbusSerialClient.recv", return_value=b"\xff"
+        ) as receive:
+            self.assertEqual(client.recv(None), b"\xff")
+            self.assertEqual(client.recv(None), b"")
+        receive.assert_called_once()
+
+
 class FakeModbusTcpClient:
     def __init__(
         self,

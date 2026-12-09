@@ -7,12 +7,25 @@ from typing import TypeVar
 
 import serial
 from pymodbus import FramerType
-from pymodbus.client import ModbusSerialClient, ModbusTcpClient
+from pymodbus.client import ModbusSerialClient as BaseModbusSerialClient, ModbusTcpClient
 from pymodbus.exceptions import ConnectionException as ModbusConnectionException
 from pymodbus.exceptions import ModbusIOException
 from serial.rs485 import RS485Settings
 
 T = TypeVar("T")
+
+
+class ModbusSerialClient(BaseModbusSerialClient):
+    """Bound each response even when continuous noise prevents a receive timeout."""
+
+    def send(self, request: bytes, *args, **kwargs):
+        self._response_deadline = monotonic() + self.comm_params.timeout_connect
+        return super().send(request, *args, **kwargs)
+
+    def recv(self, size):
+        if monotonic() >= getattr(self, "_response_deadline", float("inf")):
+            return b""
+        return super().recv(size)
 
 
 class RtuResponseError(ConnectionError):
