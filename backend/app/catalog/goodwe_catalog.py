@@ -478,3 +478,37 @@ def build_goodwe_models(protocol: str, transport: str) -> list[InverterModel]:
         ]
 
     return []
+
+
+def build_goodwe_ht_model(defaults: dict) -> InverterModel:
+    """HT native register map, verified on GW100K-HT units at addresses 2 and 3."""
+    return InverterModel(
+        brand="GOODWE", model="GW100K-HT", protocol="modbus_rtu", transport="serial",
+        defaults={**defaults, "test_function": "holding", "test_register": 512,
+                  "test_count": 8},
+        telemetry_points=[
+            telemetry_point("device_serial_number", "Matricola", 512, 8, "ascii_string",
+                            visible=False, section="Identificazione"),
+            telemetry_point("active_power_kw", "Potenza attiva", 32080, 2, "int32",
+                            scale=0.001, unit="kW", section="Potenza", summary_metric="power_kw"),
+            telemetry_point("mains_frequency_hz", "Frequenza rete", 32085, 1, "uint16",
+                            scale=0.01, unit="Hz", section="Rete"),
+            telemetry_point("total_energy_kwh", "Energia totale", 32106, 2, "uint32",
+                            scale=0.01, unit="kWh", section="Energia", summary_metric="total_energy_kwh"),
+            telemetry_point("status", "Stato inverter", 35758, 1, "uint16",
+                            section="Stato", summary_metric="status", heartbeat=True),
+            telemetry_point("active_power_limit_pct", "Limite potenza impostato", 41480, 1,
+                            "uint16", unit="%", section="Controllo", command="active_power_limit"),
+        ],
+        command_points=[
+            command_point("active_power_limit", "Limite potenza attiva", 41480, "uint16",
+                          unit="%", section="Controllo", min_value=0, max_value=100, step=1),
+        ],
+        catalog_meta={
+            "rated_power_kw": 100, "field_tested": True,
+            "verification_status": "field_verified",
+            "source_document": "GoodWe Modbus Protocol of Inverter HT Series, Customer Version",
+            "source_version": "0.1, 2021-03-09", "last_reviewed_at": "2026-12-09",
+            "notes": "Identity, power, frequency, energy, status and limit readback verified on two GW100K-HT units. Power writes require field validation.",
+        },
+    )

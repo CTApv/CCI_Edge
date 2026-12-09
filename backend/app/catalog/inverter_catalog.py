@@ -6,7 +6,7 @@ from app.models.inverter_model import InverterModel, InverterPoint
 from app.catalog.aurora_catalog import build_aurora_models
 from app.catalog.bonfiglioli_catalog import build_bonfiglioli_models
 from app.catalog.cgs_sinvert_box_catalog import build_cgs_sinvert_box_models
-from app.catalog.goodwe_catalog import build_goodwe_models
+from app.catalog.goodwe_catalog import build_goodwe_ht_model, build_goodwe_models
 from app.catalog.growatt_catalog import build_growatt_models
 from app.catalog.huawei_catalog import build_huawei_models
 from app.catalog.ingeteam_catalog import build_ingeteam_models
@@ -3610,25 +3610,7 @@ def build_site_rtu_profiles() -> list[InverterModel]:
                       "source_document": "Ginlong Solis RS485_MODBUS PV Grid-Connected Inverter",
                       "notes": "ID 1: setpoint write/readback and restoration verified. Production modulation requires field validation."},
     )
-    # Include the standard identification block and the scaled three-phase power and energy points.
-    measurement_keys = {"active_power_kw", "total_energy_kwh", "active_power_sf", "energy_sf"}
-    sunspec_points = build_kaco_common_telemetry() + [
-        point for point in build_kaco_scaling_points() + build_kaco_measurement_telemetry()
-        if point.key in measurement_keys
-    ]
-    goodwe = InverterModel(
-        brand="GOODWE", model="GW100K-HT", protocol="modbus_rtu", transport="serial",
-        defaults={**serial, "test_function": "holding", "test_register": 40000},
-        telemetry_points=sunspec_points,
-        command_points=[
-            point for point in build_kaco_commands()
-            if point.key == "active_power_limit"
-        ],
-        catalog_meta={"rated_power_kw": 100, "field_tested": False,
-                      "verification_status": "documented_not_field_tested",
-                      "source_document": "GoodWe HT 100-136 kW User Manual / SunSpec models 1 and 103",
-                      "notes": "Requires SunSpec at address 40000 and model 103 for power and energy."},
-    )
+    goodwe = build_goodwe_ht_model(serial)
     return [solis, goodwe]
 
 
