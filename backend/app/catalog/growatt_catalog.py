@@ -443,6 +443,12 @@ def build_growatt_models(protocol: str, transport: str) -> list[InverterModel]:
         ),
     ]
 
+    profiles.append((
+        "MAX 50-125KTL3-LV",
+        0,
+        low_map,
+        "Profilo RS485 diretto MAX LV, mappa Growatt V1.24. Collaudo fisico da completare.",
+    ))
     return [
         InverterModel(
             brand=GROWATT_BRAND,
