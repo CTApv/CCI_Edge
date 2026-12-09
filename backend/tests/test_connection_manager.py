@@ -3,7 +3,9 @@ from unittest.mock import patch
 
 from pymodbus.exceptions import ConnectionException as ModbusConnectionException
 
-from app.services.connection_manager import ConnectionManager
+from pymodbus.exceptions import ModbusIOException
+
+from app.services.connection_manager import ConnectionManager, RtuResponseError
 
 
 class FakeModbusTcpClient:
@@ -399,6 +401,17 @@ class ConnectionManagerTests(unittest.TestCase):
         self.assertEqual(response, b"\x01\x06\x00\x02\x00\x37")
         self.assertEqual(len(created_clients), 1)
         self.assertEqual(created_clients[0].socket.written_payloads, [b"\x01\x06\x00\x02\x00\x37"])
+
+    def test_unanswered_slave_does_not_report_port_open_failure(self) -> None:
+        manager = ConnectionManager()
+
+        def no_response(client):
+            raise ModbusIOException("No response received")
+
+        with patch("app.services.connection_manager.ModbusSerialClient", FakeModbusSerialClient):
+            with self.assertRaises(RtuResponseError):
+                manager.execute_modbus_rtu("COM1", 9600, 8, "N", 1, timeout=1,
+                                           retries=0, operation=no_response)
 
     def test_resets_persistent_rtu_client_after_connection_failure(self) -> None:
         created_clients: list[FakeModbusSerialClient] = []

@@ -24,7 +24,7 @@ from app.services.device_runtime import (
     is_successful_real_poll,
     uses_serial_like_polling,
 )
-from app.services.connection_manager import connection_manager
+from app.services.connection_manager import RtuResponseError, connection_manager
 from app.services.endpoint_runtime_service import endpoint_runtime_service
 from app.services.device_service import device_service
 from app.services.inverter_io_service import inverter_io_service
@@ -204,13 +204,15 @@ def poll_device(
             ),
             telemetry=_build_telemetry_points(inverter_model, values, device=device),
         )
-    except ConnectionError:
+    except ConnectionError as exc:
+        response_failure = isinstance(exc, RtuResponseError)
+        stage = "read_register" if response_failure else "connect"
         return _build_fallback_entry(
             response_time_ms=int((perf_counter() - started_at) * 1000),
             last_poll_status=(
-                f"stub_mode=false; stage=connect; poll_kind={effective_poll_kind}; protocol={device.protocol}"
+                f"stub_mode=false; stage={stage}; poll_kind={effective_poll_kind}; protocol={device.protocol}"
             ),
-            last_error=_connect_error_message(device.protocol),
+            last_error=str(exc) if response_failure else _connect_error_message(device.protocol),
             retries=_get_retry_count(device),
             poll_kind=effective_poll_kind,
         )

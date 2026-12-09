@@ -15,6 +15,10 @@ from serial.rs485 import RS485Settings
 T = TypeVar("T")
 
 
+class RtuResponseError(ConnectionError):
+    """The serial port opened, but the addressed RTU request failed."""
+
+
 @dataclass(slots=True)
 class TcpConnectionEntry:
     client: ModbusTcpClient
@@ -229,6 +233,8 @@ class ConnectionManager:
                     ) as exc:
                         last_error = exc
                         self._reset_modbus_rtu_client(entry)
+                if isinstance(last_error, ModbusIOException):
+                    raise RtuResponseError(str(last_error)) from last_error
                 raise ConnectionError("Unable to connect to Modbus RTU device.") from last_error
             finally:
                 if operation_kind == "command":
