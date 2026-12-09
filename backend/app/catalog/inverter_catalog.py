@@ -3575,5 +3575,45 @@ INVERTER_CATALOG += build_sinvert_ra1_models()
 INVERTER_CATALOG += build_fimer_pvs_models("modbus_tcp", "tcp") + build_fimer_pvs_models("modbus_rtu", "serial")
 
 
+def build_site_rtu_profiles() -> list[InverterModel]:
+    serial = {
+        "port": "COM1", "slave_id": 1, "baud_rate": 9600, "parity": "N",
+        "stop_bits": 1, "byte_size": 8, "timeout_seconds": 1, "retries": 1,
+        "poll_interval_seconds": 15, "test_count": 2,
+    }
+    solis = InverterModel(
+        brand="Solis", model="Solis-110K-5G-PRO", protocol="modbus_rtu", transport="serial",
+        defaults={**serial, "test_function": "input", "test_register": 3004},
+        telemetry_points=[
+            telemetry_point("active_power_kw", "Potenza attiva", "input", 3004, 2, "int32",
+                            scale=0.001, unit="kW", protocol_meta={"summary_metric": "power_kw"}),
+            telemetry_point("total_energy_kwh", "Energia totale", "input", 3008, 2, "uint32",
+                            unit="kWh", protocol_meta={"summary_metric": "total_energy_kwh"}),
+        ],
+        catalog_meta={"rated_power_kw": 110, "field_tested": False,
+                      "verification_status": "documented_not_field_tested",
+                      "source_document": "Ginlong Solis RS485_MODBUS PV Grid-Connected Inverter"},
+    )
+    # Include the standard identification block and the scaled three-phase power and energy points.
+    measurement_keys = {"active_power_kw", "total_energy_kwh", "active_power_sf", "energy_sf"}
+    sunspec_points = build_kaco_common_telemetry() + [
+        point for point in build_kaco_scaling_points() + build_kaco_measurement_telemetry()
+        if point.key in measurement_keys
+    ]
+    goodwe = InverterModel(
+        brand="GOODWE", model="GW100K-HT", protocol="modbus_rtu", transport="serial",
+        defaults={**serial, "test_function": "holding", "test_register": 40000},
+        telemetry_points=sunspec_points,
+        catalog_meta={"rated_power_kw": 100, "field_tested": False,
+                      "verification_status": "documented_not_field_tested",
+                      "source_document": "GoodWe HT 100-136 kW User Manual / SunSpec models 1 and 103",
+                      "notes": "Requires SunSpec at address 40000 and model 103 for power and energy."},
+    )
+    return [solis, goodwe]
+
+
+INVERTER_CATALOG += build_site_rtu_profiles()
+
+
 def get_inverter_catalog() -> list[InverterModel]:
     return INVERTER_CATALOG
