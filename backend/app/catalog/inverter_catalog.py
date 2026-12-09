@@ -3590,9 +3590,25 @@ def build_site_rtu_profiles() -> list[InverterModel]:
             telemetry_point("total_energy_kwh", "Energia totale", "input", 3008, 2, "uint32",
                             unit="kWh", protocol_meta={"summary_metric": "total_energy_kwh"}),
         ],
+        command_points=[
+            command_point(
+                "active_power_limit", "Limite potenza attiva", "holding", 3051, 1, "uint16",
+                scale=0.01, unit="%",
+                protocol_meta={"min_value": 0, "max_value": 100, "step": 0.01,
+                               "modbus_write_function": "0x06", "section": "Controllo potenza"},
+            ),
+            command_point(
+                "active_power_limit_enable", "Abilitazione regolazione potenza", "holding",
+                3069, 1, "uint16",
+                protocol_meta={"min_value": 170,
+                               "max_value": 170, "modbus_write_function": "0x06",
+                               "section": "Controllo potenza"},
+            ),
+        ],
         catalog_meta={"rated_power_kw": 110, "field_tested": False,
                       "verification_status": "documented_not_field_tested",
-                      "source_document": "Ginlong Solis RS485_MODBUS PV Grid-Connected Inverter"},
+                      "source_document": "Ginlong Solis RS485_MODBUS PV Grid-Connected Inverter",
+                      "notes": "ID 1: setpoint write/readback and restoration verified. Production modulation requires field validation."},
     )
     # Include the standard identification block and the scaled three-phase power and energy points.
     measurement_keys = {"active_power_kw", "total_energy_kwh", "active_power_sf", "energy_sf"}
@@ -3604,6 +3620,10 @@ def build_site_rtu_profiles() -> list[InverterModel]:
         brand="GOODWE", model="GW100K-HT", protocol="modbus_rtu", transport="serial",
         defaults={**serial, "test_function": "holding", "test_register": 40000},
         telemetry_points=sunspec_points,
+        command_points=[
+            point for point in build_kaco_commands()
+            if point.key == "active_power_limit"
+        ],
         catalog_meta={"rated_power_kw": 100, "field_tested": False,
                       "verification_status": "documented_not_field_tested",
                       "source_document": "GoodWe HT 100-136 kW User Manual / SunSpec models 1 and 103",
