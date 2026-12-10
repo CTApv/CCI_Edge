@@ -196,9 +196,17 @@ class SinvertNativeService:
                 self._cp_options(session)
             except ValueError as exc:
                 blockers.append(str(exc))
+            cp_enabled = None
+            if session.receive_db == 944:
+                cp_enabled = bool(self._read(client, 400, 16, 1)[0] & 128)
+                if not cp_enabled:
+                    message = 'Ramo CP non abilitato nel PLC (DB400.DBX16.7).'
+                    if message not in blockers:
+                        blockers.append(message)
             return {'program_compatible': True, 'program_profile': profile.get('id', 'legacy-bench'),
                     'receive_db': session.receive_db, 'ready': not blockers, 'blockers': blockers, 'write_attempted': False,
                     'remote_consent': bool(self._read(client, 3, 0, 1)[0] & 128),
+                    'cp_branch_enabled': cp_enabled,
                     'watchdog_fault': bool(self._read(client, 600, 24, 1)[0] & 16),
                     'processed_reference_kw': value,
                     'regulator_input_kw': struct.unpack('>f', self._read(client, 570, 2, 4))[0]}
@@ -259,7 +267,8 @@ class SinvertNativeService:
         read = lambda db, offset, n: self._read(client, db, offset, n)
         mk = lambda offset, n=1: bytes(client.read_area(Areas.MK, 0, offset, n))
         require_cpu_run(client)
-        if not read(100, 3, 1)[0] & 16 or not 1 <= int.from_bytes(read(100, 6, 2), 'big') <= 32:
+        require_mtl = session.program_profile.get('require_mtl_flag', True)
+        if (require_mtl and not read(100, 3, 1)[0] & 16) or not 1 <= int.from_bytes(read(100, 6, 2), 'big') <= 32:
             raise ValueError('Configurazione M/TL non valida.')
         if mk(0)[0] & 16 or mk(23)[0] & 2:
             raise ValueError('Reinizializzazione PLC attiva.')

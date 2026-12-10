@@ -20,7 +20,7 @@ Un errore o un intervallo tra invii superiore a 3.5 secondi interrompe la sessio
 
 Test con simulatore del PLC per invio continuativo oltre la durata della sessione di collaudo, conversione percentuale/kW attraverso il normale servizio comandi, rifiuto dei comandi senza avvio, perdita del remoto, limiti e verifica senza scrittura. Il confronto software della variante esaminata documenta i kW dell'ingresso P_AC_MAX_EVU. La prova fisica della selezione esterna e della modulazione resta da eseguire sul PLC e sugli inverter di destinazione.
 
-## Variante Casale (v1.6.15)
+## Variante Casale (v1.6.16)
 
 Acquisizione in sola lettura del 10 dicembre 2026: CPU 315-2 DP, ASName Anlage_A_MS_1700_16DC. Tutti i 16 blocchi del profilo coincidono byte per byte con MC5CODE delle tabelle SUBBLK.DBF di Casale 00000027/0000002a, nell'archivio SecuFEx documentato in SINVERT_COMMENTED_REGULATOR_COMPARISON.md. Le intestazioni online sono escluse dal confronto MC7. Non e' un profilo appreso automaticamente: soltanto le impronte revisionate sono distribuite.
 
@@ -30,4 +30,6 @@ I TSAP locali e remoti del collegamento NetPro devono essere impostati in sinver
 
 GET /api/devices/{id}/sinvert/native/preflight esegue la verifica completa in sola lettura, mostra profilo, consenso remoto, watchdog, riferimento elaborato e ingresso al regolatore. Non apre il canale nativo e non modifica i bit di copia. Il campo receive_db identifica il buffer di ricezione atteso. E' rifiutato durante una sessione attiva per non ritardarne il watchdog. Il campo ready indica controlli preliminari superati, non una conferma di modulazione fisica. Il consenso remoto non viene forzato.
 
-Il tag intermedio v1.6.14 non e' stato installato: la pipeline e' stata interrotta per completare il supporto del percorso CP diretto prima del rilascio v1.6.15.
+Il tag intermedio v1.6.14 non e' stato installato: la pipeline e' stata interrotta per completare il supporto del percorso CP diretto prima del rilascio v1.6.16.
+
+Casale e' una variante MS: non richiede DB100.DBX3.4 del vecchio profilo M/TL. Il controllo del numero di posizioni 1..32, CPU RUN, remoto, HMI neutra, proprieta' del buffer e parametri CP rimane attivo.

@@ -114,7 +114,8 @@ class NativeTests(unittest.TestCase):
         self.plc.dbs[400] = bytearray(32)
         self.plc.dbs[400][16] = 128
         self.service.reference = {**REFERENCE, 'id': 'direct-test', 'native_receive_db': 944,
-                                  'cp_words': {}}
+                                  'cp_words': {}, 'require_mtl_flag': False}
+        self.plc.dbs[100][3] = 0  # MS variant, not the legacy M/TL configuration.
         self.service.channel_factory = lambda *args, **kwargs: self.channel
         def send(frame):
             self.channel.frames.append(frame)
