@@ -2,6 +2,7 @@
 from dataclasses import replace
 from app.models.inverter_model import InverterModel, InverterPoint
 
+OPERATIONAL_MODEL = "M/TL S7-300 - Regolazione"
 COMMISSIONING_MODEL = "M/TL S7-300 - Collaudo comandi"
 HMI_COMMANDS = {f"sinvert_unit_{i}_{action}": (i, 842+194*(i-1), 0 if action=="operator_pulse" else 1)
                 for i in range(1,5) for action in ("test_mode","operator_pulse","reset")}
@@ -152,7 +153,27 @@ def build_sinvert_s7_models() -> list[InverterModel]:
             kind="command",register_type="s7",address=offset,length=1,datatype="uint16",writable=True,
             protocol_meta={"driver":"sinvert_s7_commissioning","section":"Collaudo SINVERT",
                 "min_value":0 if bit and not key.endswith("_reset") else 1,"max_value":1,"step":1,"manual_only":True}))
+    operational_commands = [
+        InverterPoint(
+            key=key, label=label, kind="command", register_type="s7",
+            address=32, length=4, datatype="float32", unit=unit, writable=True,
+            protocol_meta={"driver": "sinvert_s7_operational", "section": "Regolazione",
+                           "min_value": 0, "max_value": maximum, "step": 0.1},
+        )
+        for key, label, unit, maximum in [
+            ("active_power_limit", "Limite potenza attiva", "%", 100),
+            ("active_power_limit_kw", "Riferimento potenza attiva", "kW", 1000000),
+        ]
+    ]
+    operational = replace(
+        diagnostic, model=OPERATIONAL_MODEL,
+        defaults={**diagnostic.defaults, "sinvert_write_mode": "operational",
+                  "sinvert_nominal_power_kw": 0, "sinvert_reference_max_kw": 0},
+        features=["regolazione nativa continua", "setpoint kW e percentuale",
+                  "verifica programma PLC", "watchdog e consensi PLC"],
+        command_points=operational_commands,
+    )
     return [diagnostic,InverterModel(brand="SINVERT",model=COMMISSIONING_MODEL,protocol="s7_tcp",transport="tcp",
         defaults={**diagnostic.defaults,"sinvert_write_mode":"read_only","sinvert_reference_max_raw":0},
         features=["collaudo manuale","programma PLC verificato","scala fisica da confermare"],
-        telemetry_points=points,command_points=commands)]
+        telemetry_points=points,command_points=commands), operational]

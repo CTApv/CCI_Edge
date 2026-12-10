@@ -85,7 +85,7 @@ def build_sinvert_monitor(values, settings=None):
     for key,label,expected in [('external_copy_enabled_a','Copia esterna A',True),('external_copy_enabled_b','Copia esterna B',True),
         ('external_consent_raw','Consenso esterno DB3.0.7',True),('external_watchdog_fault','Watchdog esterno',False),('external_channel_fault','Errore canale esterno',False)]:
         require(values.get(key) is expected,label+' non valido o non leggibile',power)
-    try:maximum=float(settings.get('sinvert_reference_max_raw',0))
+    try:maximum=float(settings.get('sinvert_reference_max_kw',0) if settings.get('sinvert_write_mode')=='operational' else settings.get('sinvert_reference_max_raw',0))
     except (TypeError,ValueError):maximum=0
     require(math.isfinite(maximum) and 0<maximum<=1e6,'Limite del riferimento PLC non configurato',power)
     return {'scope':'whole_plc','sample_atomic':False,'physical_execution_confirmed':False,

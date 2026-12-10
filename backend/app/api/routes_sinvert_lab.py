@@ -3,7 +3,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool, FiniteFloat
 from app.services.device_service import device_service
 from app.services.sinvert_bench_service import sinvert_bench_service
 from app.services.sinvert_trace_service import sinvert_trace_service
-from app.catalog.sinvert_s7_catalog import COMMISSIONING_MODEL
+from app.catalog.sinvert_s7_catalog import COMMISSIONING_MODEL, OPERATIONAL_MODEL
 
 router = APIRouter(prefix='/api/devices', tags=['sinvert-lab'])
 
@@ -11,8 +11,8 @@ router = APIRouter(prefix='/api/devices', tags=['sinvert-lab'])
 def device_for(device_id, *, writable=False):
     device = device_service.get_device(device_id)
     if device is None: raise HTTPException(404, 'Device not found')
-    if device.protocol != 's7_tcp' or device.brand != 'SINVERT' or (writable and device.model != COMMISSIONING_MODEL):
-        raise HTTPException(400, 'Selezionare il profilo SINVERT Collaudo comandi')
+    if device.protocol != 's7_tcp' or device.brand != 'SINVERT' or (writable and device.model not in {COMMISSIONING_MODEL, OPERATIONAL_MODEL}):
+        raise HTTPException(400, 'Selezionare un profilo SINVERT con controllo nativo.')
     return device
 
 
@@ -64,6 +64,8 @@ def bench_status(device_id: str):
 @router.post('/{device_id}/sinvert/bench')
 def bench_mode(device_id: str, payload: BenchRequest):
     device = device_for(device_id, writable=True)
+    if device.model == OPERATIONAL_MODEL:
+        raise HTTPException(400, 'Il profilo operativo usa i consensi reali del PLC.')
     if payload.enabled and not payload.cpu_only_confirmed:
         raise HTTPException(400, 'Confermare banco con sola CPU, senza inverter o periferiche collegate')
     return sinvert_bench_service.set_enabled(device, payload.enabled)

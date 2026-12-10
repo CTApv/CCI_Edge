@@ -1,4 +1,4 @@
-"""Explicit, leased ISO-on-TCP power-reference owner. No automatic restart/reconnect.
+"""Explicit ISO-on-TCP reference owner, leased for commissioning and continuous in operation.
 
 The 64-byte command telegram is accepted only with neutral command fields. While
 owned, conflicting app commands are refused; OFF first terminates this owner.
@@ -14,7 +14,7 @@ import socket
 import struct
 import time
 
-from app.catalog.sinvert_s7_catalog import COMMISSIONING_MODEL
+from app.catalog.sinvert_s7_catalog import COMMISSIONING_MODEL, OPERATIONAL_MODEL
 from app.services.sinvert_s7_service import sinvert_s7_service
 from app.services.sinvert_plc_state import require_cpu_run
 
@@ -91,6 +91,7 @@ class NativeSession:
     feedback: dict = field(default_factory=dict)
     cleanup_error: str | None = None
     last_program_check: float = 0
+    continuous: bool = False
 
 
 class SinvertNativeService:
@@ -114,7 +115,7 @@ class SinvertNativeService:
 
     def _audit(self, session, phase, **fields):
         row = {'kind': 'sinvert_native', 'device_id': session.device.device_id,
-               'phase': phase, 'raw_value': session.value, 'bench_cpu_only': session.bench,
+               'phase': phase, 'raw_value': session.value, 'bench_cpu_only': session.bench, 'continuous': session.continuous,
                'physical_execution_confirmed': False, **fields}
         if self.audit_callback:
             self.audit_callback(row)
@@ -135,7 +136,9 @@ class SinvertNativeService:
         with session.lock:
             return {'active': session.state == 'active' and not session.stop.is_set(),
                     'owner_device_id': session.device.device_id, 'state': session.state,
-                    'remaining_seconds': max(0, int(session.deadline - time.monotonic())),
+                    'remaining_seconds': 0 if session.continuous else max(0, int(session.deadline - time.monotonic())),
+                    'continuous': session.continuous,
+                    'reference_unit': 'kW' if session.continuous else 'raw',
                     'raw_value': session.value, 'bench_cpu_only': session.bench,
                     'sent_count': session.sent_count,
                     'last_send_age_seconds': round(time.monotonic() - session.last_sent, 3) if session.last_sent else None,
@@ -171,9 +174,20 @@ class SinvertNativeService:
     def _validate_device(self, device, value, bench):
         from app.services.sinvert_bench_service import sinvert_bench_service
         s = device.connection_settings
-        maximum = float(s.get('sinvert_reference_max_raw', 0))
-        if device.model != COMMISSIONING_MODEL or s.get('sinvert_write_mode') != 'commissioning':
-            raise ValueError('Abilitare il profilo di collaudo SINVERT.')
+        operational = device.model == OPERATIONAL_MODEL
+        if operational:
+            if bench or s.get("sinvert_write_mode") != "operational":
+                raise ValueError("Il profilo operativo richiede inverter e consensi PLC.")
+            if isinstance(s.get("sinvert_reference_max_kw"), bool):
+                raise ValueError("Massimo riferimento in kW non valido.")
+            maximum = float(s.get("sinvert_reference_max_kw", 0))
+            nominal = s.get("sinvert_nominal_power_kw", 0)
+            if isinstance(nominal, bool) or not math.isfinite(float(nominal)) or not 0 < float(nominal) <= maximum:
+                raise ValueError("Configurare potenza nominale e massimo riferimento in kW.")
+        else:
+            maximum = float(s.get('sinvert_reference_max_raw', 0))
+            if device.model != COMMISSIONING_MODEL or s.get('sinvert_write_mode') != 'commissioning':
+                raise ValueError('Abilitare il profilo di collaudo SINVERT.')
         if isinstance(value, bool) or not math.isfinite(value) or not math.isfinite(maximum) or not 0 < maximum <= 1000000 or not 0 <= value <= maximum:
             raise ValueError('Riferimento fuori dal limite locale configurato.')
         if sinvert_bench_service.status(device)['active'] != bench:
@@ -191,9 +205,11 @@ class SinvertNativeService:
         if session.bench:
             if mk(55)[0] or any(mk(102, 4)):
                 raise ValueError('Banco non piu isolato: consensi/uscite presenti.')
-        elif not mk(55)[0] & 15 or not read(3, 0, 1)[0] & 128:
+        elif not read(3, 0, 1)[0] & 128 or (not session.continuous and not mk(55)[0] & 15):
             raise ValueError('Consensi PLC assenti: trasmissione interrotta.')
-        if not session.bench and (mk(34)[0] & 15 or read(64, 26, 1)[0] & 15):
+        # In operation the PLC may stop units because the requested limit is zero.
+        # Keep that reference alive while the PLC executes its own sequence.
+        if not session.bench and not session.continuous and (mk(34)[0] & 15 or read(64, 26, 1)[0] & 15):
             raise ValueError('Sequenza o richiesta PLC in corso: riferimento non inviato.')
         # Neutral telegram must not silently clear an HMI pulse or TEST mode.
         if read(402, 0, 2) != bytes(2) or read(402, 10, 4) != bytes(4) or any(read(402, o, 1)[0] & 3 for o in (842, 1036, 1230, 1424)):
@@ -264,7 +280,10 @@ class SinvertNativeService:
                 raise ValueError('Ripristino precedente non confermato: verificare i bit di copia nel PLC prima di una nuova sessione.')
             import snap7
             client = (self.client_factory or (lambda: snap7.client.Client(auto_reconnect=False)))()
-            session = NativeSession(device, identity, client, None, b'', value, bench, 0, time.monotonic() + self.lease_seconds)
+            continuous = device.model == OPERATIONAL_MODEL
+            deadline = float("inf") if continuous else time.monotonic() + self.lease_seconds
+            session = NativeSession(device, identity, client, None, b'', value, bench, 0, deadline,
+                                    continuous=continuous)
             self._sessions[identity] = session
         endpoint = sinvert_s7_service.endpoint_lock(*identity)
         gates_touched = False
@@ -313,6 +332,8 @@ class SinvertNativeService:
         if not session or session.device.device_id != device.device_id:
             raise ValueError('Avviare la sessione nativa del dispositivo prima di inviare il riferimento.')
         with session.lock:
+            if (device.model == OPERATIONAL_MODEL) != session.continuous:
+                raise ValueError("Profilo del dispositivo cambiato: riavviare la regolazione.")
             if session.state != 'active' or session.stop.is_set() or time.monotonic() >= session.deadline:
                 raise ValueError('Sessione nativa non attiva o scaduta.')
             try:
@@ -370,6 +391,8 @@ class SinvertNativeService:
                             device = device_service.get_device(session.device.device_id)
                         if not device or self.identity(device) != session.identity:
                             raise ValueError('Dispositivo eliminato o endpoint cambiato.')
+                        if (device.model == OPERATIONAL_MODEL) != session.continuous:
+                            raise ValueError("Profilo del dispositivo cambiato.")
                         self._validate_device(device, session.value, session.bench)
                         if now - session.last_program_check > 15:
                             self._verify_program(session.client)

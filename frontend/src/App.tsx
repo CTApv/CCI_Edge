@@ -5792,9 +5792,17 @@ function buildDeviceGroups(device: Device, overview: DeviceOverview | null): Dat
                { label: "Tempo di risposta", value: `${overview.diagnostics.response_time_ms} ms` },
                { label: "Avvio", value: noGroupsAvailable ? "Bloccato dai consensi PLC"
                    : conditionsKnown ? "Comandi da validare" : "Condizioni non confermate" },
-               { label: "Comandi di collaudo", value: device.connection_settings.sinvert_write_mode === "commissioning"
+               { label: device.model === "M/TL S7-300 - Regolazione" ? "Regolazione" : "Comandi di collaudo", value: device.model === "M/TL S7-300 - Regolazione" ? "Canale nativo con avvio esplicito" : device.connection_settings.sinvert_write_mode === "commissioning"
                    ? "Abilitati manualmente; esecuzione fisica da verificare" : "Scritture disabilitate" },
                { label: "Letture non riuscite", value: String(overview.diagnostics.failed_points ?? 0) }] },
+      ...(device.model === "M/TL S7-300 - Regolazione" ? [{
+        title: "Regolazione SINVERT", value: "Setpoint in kW",
+        note: "Aprire la dashboard SINVERT per configurare il container e avviare il canale nativo.",
+        rows: [
+          { label: "Potenza nominale container", value: String(device.connection_settings.sinvert_nominal_power_kw ?? 0) + " kW" },
+          { label: "Massimo riferimento", value: String(device.connection_settings.sinvert_reference_max_kw ?? 0) + " kW" },
+        ],
+      }] : []),
       ...(device.model.includes("Collaudo comandi") ? [{
         title: "Collaudo SINVERT", value: "Comandi manuali",
         note: "ON/OFF agiscono sulle posizioni gestite dall'intero PLC. Il riferimento di potenza usa valori PLC con scala fisica da confermare.",

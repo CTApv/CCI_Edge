@@ -76,3 +76,12 @@ DB944 ha simbolo db_PR_RCV, ricezione dal regolatore di parco; DB945 ha simbolo 
 Acquisizioni di confronto: acquisizioni/backup_before_cp_20261116_161114/FB570.bin e DB579_runtime.bin; per FB572 acquisizioni/blocchi_20261104_152725/FB572.bin. Sorgente principale commentato: secuFEx_commentato/3/Martin_2/s7asrcom/00000001/0000000a.AWL.
 
 Validazione applicativa: 507 test backend superati, compileall, build frontend e configurazioni Compose production e pilot GHCR.
+
+
+## Precisazione sul riferimento attivo esterno
+
+Il sorgente dell'interfaccia FB570 di Martinengo dichiara P_AC_MAX_EVU come REAL e commenta il valore in kW. Il punto di ingresso e' DB570.DBD2, alimentato da DB944.DBD32 attraverso DB511.DBD32.
+
+Nel codice del banco, il riferimento attivo selezionato o sostitutivo resta in LD74, viene confrontato con P_RANGE a DB579.DBD52, trattato dalla rampa e memorizzato in DB570.DBD140. La moltiplicazione per 1000 a offset MC7 0404 conferma il passaggio interno da kW a W verso DB570.DBD28. La divisione per il conteggio delle unita' a offset 00f4 riguarda invece LD78, canale reattivo B. La ripartizione del ramo attivo deve essere seguita separatamente a valle.
+
+Questa evidenza documenta la semantica software della variante esaminata. Il profilo operativo deve associare la variante e le condizioni di selezione al PLC di destinazione. La scelta del profilo definitivo richiede l'identificazione dell'impianto, in particolare per Mosezzo dove DB511 ha struttura differente.

@@ -247,6 +247,10 @@ class InverterIoService:
             except Exception as exc:
                 return CommandWriteResult(False, {"stub_mode": False, "driver": FRONIUS_DRIVER,
                     "stage": "write_sunspec", "physical_execution_confirmed": False}, str(exc))
+        if point.protocol_meta.get("driver") == "sinvert_s7_operational":
+            from app.services.sinvert_operational_service import write_operational_reference
+            result = write_operational_reference(device, point, value)
+            return CommandWriteResult(result.success, result.diagnostics, result.error)
         if device.protocol == "s7_tcp":
             from app.services.sinvert_s7_command_service import sinvert_s7_command_service
             result=sinvert_s7_command_service.write(device,point,value)

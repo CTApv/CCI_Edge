@@ -1237,7 +1237,7 @@ export const setSinvertBench = (id: string, enabled: boolean, confirmed: boolean
 export const sinvertTraceUrl = (id: string) => `${API_BASE_URL}/devices/${encodeURIComponent(id)}/sinvert/trace.zip`;
 
 export type SinvertNativeStatus = {
-  active: boolean; state: string; remaining_seconds: number; raw_value?: number;
+  active: boolean; state: string; remaining_seconds: number; continuous?: boolean; raw_value?: number;
   error?: string | null; cleanup_error?: string | null; sent_count?: number;
   feedback?: { regulator_input_confirmed: boolean; watchdog_healthy: boolean };
 };
@@ -1245,3 +1245,23 @@ export const getSinvertNative = (id: string) => request<SinvertNativeStatus>(`/d
 export const startSinvertNative = (id: string, value: number, cpuOnly: boolean, confirmed: boolean) =>
   request<SinvertNativeStatus>(`/devices/${id}/sinvert/native/start`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({value,cpu_only:cpuOnly,exclusive_control_confirmed:confirmed})});
 export const stopSinvertNative = (id: string) => request<SinvertNativeStatus>(`/devices/${id}/sinvert/native/stop`, {method:"POST"});
+
+
+export async function saveSinvertOperationalLimits(deviceId: string, nominal: number, maximum: number): Promise<Device> {
+  if (!Number.isFinite(nominal) || !Number.isFinite(maximum) || nominal <= 0 || maximum < nominal || maximum > 1000000) {
+    throw new Error("Impostare nominale > 0 e massimo >= nominale, fino a 1000000 kW.");
+  }
+  const latest = await getDevice(deviceId);
+  if (latest.brand !== "SINVERT" || latest.model !== "M/TL S7-300 - Regolazione") {
+    throw new Error("Selezionare il profilo SINVERT Regolazione.");
+  }
+  const session = await getSinvertNative(deviceId);
+  if (session.active) throw new Error("Fermare la regolazione prima di cambiare i limiti.");
+  return updateDevice(deviceId, {
+    name: latest.name, brand: latest.brand, model: latest.model,
+    protocol: latest.protocol, transport: latest.transport, status: latest.status,
+    profile_overrides: latest.profile_overrides,
+    connection_settings: {...latest.connection_settings, sinvert_write_mode: "operational",
+      sinvert_nominal_power_kw: nominal, sinvert_reference_max_kw: maximum},
+  });
+}

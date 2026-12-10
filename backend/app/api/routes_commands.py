@@ -21,7 +21,11 @@ def sinvert_preflight_route(device_id: str, command_key: str, payload: NumericCo
     model=inverter_profile_resolver.resolve_for_device(device)
     point=next((p for p in model.command_points if p.key==command_key),None) if model else None
     if device.protocol!='s7_tcp' or point is None:raise HTTPException(status_code=400,detail="Comando SINVERT non disponibile")
-    result=sinvert_s7_command_service.write(device,point,payload.value,dry_run=True)
+    if point.protocol_meta.get("driver") == "sinvert_s7_operational":
+        from app.services.sinvert_operational_service import write_operational_reference
+        result = write_operational_reference(device, point, payload.value, dry_run=True)
+    else:
+        result=sinvert_s7_command_service.write(device,point,payload.value,dry_run=True)
     return CommandResponse(success=result.success,
         message="Verifica completata in sola lettura. Nessun comando inviato; i consensi verranno riletti all'invio." if result.success else result.error,
         device_id=device_id,command=command_key,diagnostics=result.diagnostics)
