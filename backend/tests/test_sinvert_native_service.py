@@ -104,6 +104,58 @@ class NativeTests(unittest.TestCase):
         with self.assertRaises(NativeBusyError):
             self.service.preflight(self.device)
 
+    def direct_cp(self):
+        from app.catalog.sinvert_s7_catalog import OPERATIONAL_MODEL
+        self.device.model = OPERATIONAL_MODEL
+        self.device.connection_settings.update(sinvert_write_mode='operational',
+            sinvert_nominal_power_kw=2500, sinvert_reference_max_kw=2500,
+            sinvert_local_tsap_hex='0100', sinvert_remote_tsap_hex='0200')
+        self.bench_mock.return_value = {'active': False}
+        self.plc.dbs[400] = bytearray(32)
+        self.plc.dbs[400][16] = 128
+        self.service.reference = {**REFERENCE, 'id': 'direct-test', 'native_receive_db': 944,
+                                  'cp_words': {}}
+        self.service.channel_factory = lambda *args, **kwargs: self.channel
+        def send(frame):
+            self.channel.frames.append(frame)
+            self.plc.dbs[944][:64] = frame
+            self.plc.dbs[570][2:6] = frame[32:36]
+        self.channel.send = send
+
+    def test_direct_cp_uses_db944_and_never_enables_alternative_copy(self):
+        self.direct_cp()
+        self.plc.dbs[100][135] = 0xa0
+        result = self.service.start(self.device, 450, bench=False)
+        self.assertTrue(result['active'])
+        self.assertEqual(result['receive_db'], 944)
+        self.assertEqual(self.plc.dbs[100][135], 0xa2)
+        self.assertEqual(self.plc.dbs[511][32:36], bytes(4))
+        self.service.submit_reference(self.device, 451)
+        self.assertEqual(self.plc.dbs[944][32:36], struct.pack('>f', 451))
+        self.service.stop(self.device)
+        self.assertEqual(self.plc.dbs[100][135], 0xa0)
+        self.assertFalse(any(value[0] for db, start, value in self.plc.writes if start == 135 * 8))
+
+    def test_direct_cp_rejects_missing_tsap_before_sending_or_changing_gates(self):
+        self.direct_cp()
+        self.device.connection_settings.pop('sinvert_remote_tsap_hex')
+        with self.assertRaisesRegex(ValueError, 'TSAP'):
+            self.service.start(self.device, 450, bench=False)
+        self.assertEqual(self.plc.writes, [])
+        self.assertEqual(self.channel.frames, [])
+
+    def test_direct_cp_requires_enabled_cp_branch_and_expected_parameters(self):
+        self.direct_cp()
+        self.plc.dbs[400][16] = 0
+        with self.assertRaisesRegex(ValueError, 'Ramo CP'):
+            self.service.start(self.device, 450, bench=False)
+        self.assertEqual(self.plc.writes, [])
+        self.plc.dbs[400][16] = 128
+        self.service.reference['cp_words'] = {'20': 944}
+        with self.assertRaisesRegex(ValueError, 'Parametri CP'):
+            self.service.start(self.device, 450, bench=False)
+        self.assertEqual(self.plc.writes, [])
+
     def test_native_reference_cycle_readback_and_stop_preserve_other_bits(self):
         self.plc.dbs[100][135] = 0xa0
         status = self.service.start(self.device, 450.25, bench=True)

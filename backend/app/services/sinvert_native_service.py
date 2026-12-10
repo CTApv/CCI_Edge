@@ -22,11 +22,12 @@ class NativeBusyError(TimeoutError):
 
 
 class NativeChannel:
-    def __init__(self, host, port, socket_factory=socket.create_connection):
+    def __init__(self, host, port, socket_factory=socket.create_connection, *, local_tsap=None, remote_tsap=None):
         self.sock = socket_factory((host, port), .6)
         self.sock.settimeout(.6)
         try:
-            src, dst = b'PVGUARDIAN', b'SINVERT'
+            src = bytes.fromhex(local_tsap) if local_tsap is not None else b'PVGUARDIAN'
+            dst = bytes.fromhex(remote_tsap) if remote_tsap is not None else b'SINVERT'
             body = b'\xe0\0\0\0\x01\0' + bytes([0xc1, len(src)]) + src + bytes([0xc2, len(dst)]) + dst + b'\xc0\x01\x0a'
             self.sock.sendall(b'\x03\0' + struct.pack('>H', len(body) + 5) + bytes([len(body)]) + body)
             cc = self.receive()
@@ -92,6 +93,10 @@ class NativeSession:
     continuous: bool = False
     program_profile: dict = field(default_factory=dict)
 
+    @property
+    def receive_db(self):
+        return self.program_profile.get('native_receive_db', 511)
+
 
 class SinvertNativeService:
     interval = .8
@@ -138,6 +143,7 @@ class SinvertNativeService:
                     'remaining_seconds': 0 if session.continuous else max(0, int(session.deadline - time.monotonic())),
                     'continuous': session.continuous,
                     'program_profile': session.program_profile.get('id', 'legacy-bench'),
+                    'receive_db': session.receive_db,
                     'reference_unit': 'kW' if session.continuous else 'raw',
                     'raw_value': session.value, 'bench_cpu_only': session.bench,
                     'sent_count': session.sent_count,
@@ -173,10 +179,10 @@ class SinvertNativeService:
             client = (self.client_factory or (lambda: snap7.client.Client(auto_reconnect=False)))()
             client.connect(identity[0], identity[2], identity[3], tcp_port=identity[1])
             profile = self._verify_program(client, operational=device.model == OPERATIONAL_MODEL)
-            template = self._read(client, 511, 0, 64)
+            template = self._read(client, profile.get('native_receive_db', 511), 0, 64)
             value = struct.unpack('>f', self._read(client, 570, 140, 4))[0]
             session = NativeSession(device, identity, client, None, template, value, False, 0,
-                                    float('inf'), continuous=device.model == OPERATIONAL_MODEL)
+                                    float('inf'), continuous=device.model == OPERATIONAL_MODEL, program_profile=profile)
             blockers = []
             try:
                 self._validate_device(device, value, False)
@@ -186,8 +192,12 @@ class SinvertNativeService:
                     raise ValueError('Campi non allineati fra DB511 e DB944.')
             except Exception as exc:
                 blockers.append(str(exc))
+            try:
+                self._cp_options(session)
+            except ValueError as exc:
+                blockers.append(str(exc))
             return {'program_compatible': True, 'program_profile': profile.get('id', 'legacy-bench'),
-                    'ready': not blockers, 'blockers': blockers, 'write_attempted': False,
+                    'receive_db': session.receive_db, 'ready': not blockers, 'blockers': blockers, 'write_attempted': False,
                     'remote_consent': bool(self._read(client, 3, 0, 1)[0] & 128),
                     'watchdog_fault': bool(self._read(client, 600, 24, 1)[0] & 16),
                     'processed_reference_kw': value,
@@ -205,6 +215,22 @@ class SinvertNativeService:
         # selectors, trailing commands or unknown fields may be replayed.
         if len(telegram) != 64 or telegram[:2] != bytes(2) or telegram[10:32] != bytes(22) or telegram[40:] != bytes(24):
             raise ValueError('Telegramma con comandi o campi sconosciuti: canale nativo non avviato.')
+
+    @staticmethod
+    def _cp_options(session):
+        if session.receive_db != 944:
+            return {}
+        options = {}
+        for key in ('local_tsap', 'remote_tsap'):
+            value = session.device.connection_settings.get('sinvert_' + key + '_hex', '')
+            try:
+                raw = bytes.fromhex(value)
+            except (TypeError, ValueError):
+                raw = b''
+            if not 1 <= len(raw) <= 32:
+                raise ValueError('Configurare TSAP locale e remoto del collegamento CP da NetPro (esadecimale).')
+            options[key] = raw.hex()
+        return options
 
     def _validate_device(self, device, value, bench):
         from app.services.sinvert_bench_service import sinvert_bench_service
@@ -249,23 +275,32 @@ class SinvertNativeService:
         # Neutral telegram must not silently clear an HMI pulse or TEST mode.
         if read(402, 0, 2) != bytes(2) or read(402, 10, 4) != bytes(4) or any(read(402, o, 1)[0] & 3 for o in (842, 1036, 1230, 1424)):
             raise ValueError('Comando HMI o selettore TEST attivo: fermare il canale nativo prima di usarlo.')
-        current = read(511, 0, 64)
+        if session.receive_db == 944:
+            if not read(400, 16, 1)[0] & 128:
+                raise ValueError('Ramo CP non abilitato nel PLC (DB400.DBX16.7).')
+            params = read(600, 0, 30)
+            if any(int.from_bytes(params[int(o):int(o)+2], 'big') != v
+                   for o, v in session.program_profile['cp_words'].items()):
+                raise ValueError('Parametri CP diversi dal profilo Casale verificato.')
+            # DB511 remains the alternative HMI producer; never replay its commands.
+            self._neutral(read(511, 0, 64))
+        current = read(session.receive_db, 0, 64)
         self._neutral(current)
         expected = bytearray(session.template)
         if not starting:
             expected[32:36] = struct.pack('>f', session.value)
         if current != bytes(expected):
-            raise ValueError('Altro produttore ha modificato DB511: proprieta del canale persa.')
-        if not starting and read(100, 135, 1)[0] & 3 != 3:
+            raise ValueError(f'Altro produttore ha modificato DB{session.receive_db}: proprieta del canale persa.')
+        if not starting and read(100, 135, 1)[0] & 3 != (2 if session.receive_db == 944 else 3):
             raise ValueError('Abilitazioni di copia rimosse dal PLC o da altro operatore.')
 
     def _gates(self, session, client, enabled):
         from snap7.type import Areas, WordLen
         for bit in (0, 1):
-            target = True if enabled else bool(session.original_gates & (1 << bit))
+            target = (bit == 1 or session.receive_db != 944) if enabled else bool(session.original_gates & (1 << bit))
             client.write_area(Areas.DB, 100, 135 * 8 + bit, bytearray([int(target)]), WordLen.Bit)
         actual = self._read(client, 100, 135, 1)[0] & 3
-        if actual != (3 if enabled else session.original_gates & 3):
+        if actual != ((2 if session.receive_db == 944 else 3) if enabled else session.original_gates & 3):
             raise RuntimeError('Abilitazioni di copia: rilettura non corrispondente.')
 
     def _send_confirm(self, session, client, value):
@@ -283,12 +318,12 @@ class SinvertNativeService:
         # Source, copied value and actual FB input are three separate S7 reads.
         deadline = time.monotonic() + .6
         while True:
-            source = self._read(client, 511, 32, 4)
+            source = self._read(client, session.receive_db, 32, 4)
             copied = self._read(client, 944, 32, 4)
             actual = self._read(client, 570, 2, 4)
             flags = self._read(client, 600, 24, 1)[0]
             processed = struct.unpack('>f', self._read(client, 570, 140, 4))[0]
-            session.feedback = {'source_matches': source == encoded, 'copied': copied == encoded,
+            session.feedback = {'receive_db': session.receive_db, 'source_matches': source == encoded, 'copied': copied == encoded,
                 'regulator_input_confirmed': actual == encoded, 'watchdog_healthy': not bool(flags & 0x12),
                 'processed_raw': processed if math.isfinite(processed) else None,
                 'confirmation_level': 'regulator_input' if actual == encoded else 'internal_copy' if copied == encoded else 'source_readback',
@@ -334,14 +369,14 @@ class SinvertNativeService:
                         connection.socket.settimeout(.6)
                 session.program_profile = self._verify_program(client, operational=continuous)
                 session.last_program_check = time.monotonic()
-                session.template = self._read(client, 511, 0, 64)
+                session.template = self._read(client, session.receive_db, 0, 64)
                 copied = self._read(client, 944, 0, 64)
                 if session.template[:32] + session.template[36:] != copied[:32] + copied[36:]:
                     raise ValueError('Campi diversi dal riferimento A non allineati fra DB511 e DB944.')
                 session.original_gates = self._read(client, 100, 135, 1)[0]
                 self._conditions(session, client, starting=True)
                 self._audit(session, 'before_start', original_gates=session.original_gates)
-                session.channel = self.channel_factory(identity[0], identity[1])
+                session.channel = self.channel_factory(identity[0], identity[1], **self._cp_options(session))
                 if session.stop.is_set():
                     raise ValueError('Avvio annullato da una richiesta di arresto.')
                 gates_touched = True
@@ -428,6 +463,10 @@ class SinvertNativeService:
                             raise ValueError('Dispositivo eliminato o endpoint cambiato.')
                         if (device.model == OPERATIONAL_MODEL) != session.continuous:
                             raise ValueError("Profilo del dispositivo cambiato.")
+                        if session.receive_db == 944:
+                            for key in ('sinvert_local_tsap_hex', 'sinvert_remote_tsap_hex'):
+                                if device.connection_settings.get(key) != session.device.connection_settings.get(key):
+                                    raise ValueError('TSAP del collegamento CP cambiati: riavviare esplicitamente il canale.')
                         self._validate_device(device, session.value, session.bench)
                         if now - session.last_program_check > 15:
                             self._verify_program(session.client, profile=session.program_profile)

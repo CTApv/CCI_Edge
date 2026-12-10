@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { saveSinvertOperationalLimits, sendDeviceCommand, startSinvertNative, stopSinvertNative,
+import { preflightSinvertNative, saveSinvertOperationalLimits, sendDeviceCommand, startSinvertNative, stopSinvertNative,
   type Device, type DeviceOverview, type SinvertNativeStatus } from "../api";
 import { number } from "./presentation";
 
@@ -13,16 +13,21 @@ type Props = {
 export function SinvertOperationalPanel({device, overview, native, refresh}: Props) {
   const [nominal, setNominal] = useState("");
   const [maximum, setMaximum] = useState("");
+  const [localTsap, setLocalTsap] = useState("");
+  const [remoteTsap, setRemoteTsap] = useState("");
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => {
     setNominal(String(device.connection_settings.sinvert_nominal_power_kw ?? 0));
     setMaximum(String(device.connection_settings.sinvert_reference_max_kw ?? 0));
+    setLocalTsap(String(device.connection_settings.sinvert_local_tsap_hex ?? ""));
+    setRemoteTsap(String(device.connection_settings.sinvert_remote_tsap_hex ?? ""));
     setReference("");
     setMessage("");
   }, [device.device_id, device.connection_settings.sinvert_nominal_power_kw,
-    device.connection_settings.sinvert_reference_max_kw]);
+    device.connection_settings.sinvert_reference_max_kw, device.connection_settings.sinvert_local_tsap_hex,
+    device.connection_settings.sinvert_remote_tsap_hex]);
   const configuredMaximum = Number(device.connection_settings.sinvert_reference_max_kw ?? 0);
   const valid = reference.trim() !== "" && Number.isFinite(Number(reference)) &&
     Number(reference) >= 0 && configuredMaximum > 0 && Number(reference) <= configuredMaximum;
@@ -55,12 +60,23 @@ export function SinvertOperationalPanel({device, overview, native, refresh}: Pro
           <input type="number" min="0" max="1000000" step="any" value={maximum}
             disabled={busy || native.active} onChange={event => setMaximum(event.target.value)}/>
         </label>
+        <label>TSAP locale IoT (hex, collegamento CP Casale)
+          <input value={localTsap} disabled={busy || native.active} onChange={event => setLocalTsap(event.target.value)}/>
+        </label>
+        <label>TSAP remoto PLC (hex, da NetPro)
+          <input value={remoteTsap} disabled={busy || native.active} onChange={event => setRemoteTsap(event.target.value)}/>
+        </label>
         <button className="sv-button sv-button--white" disabled={busy || native.active}
-          onClick={() => void act(() => saveSinvertOperationalLimits(device.device_id, Number(nominal), Number(maximum)),
+          onClick={() => void act(() => saveSinvertOperationalLimits(device.device_id, Number(nominal), Number(maximum), {local: localTsap, remote: remoteTsap}),
             "Limiti salvati.")}>Salva limiti</button>
       </div>
       <p>Il limite percentuale CCI viene convertito sulla potenza nominale del container.</p>
     </details>
+    <button className="sv-button sv-button--white" disabled={busy || native.active}
+      onClick={() => void act(async () => {
+        const check = await preflightSinvertNative(device.device_id);
+        if (!check.ready) throw new Error(`Profilo ${check.program_profile}, ricezione DB${check.receive_db}: ${check.blockers.join(" ")}`);
+      }, "Programma PLC e condizioni preliminari verificati. La regolazione resta ferma.")}>Verifica PLC e consensi</button>
     <div className="sv-reference-form">
       <label>Setpoint attivo (kW)
         <input type="number" min="0" max={configuredMaximum} step="any" value={reference}
@@ -84,9 +100,10 @@ export function SinvertOperationalPanel({device, overview, native, refresh}: Pro
     </div>
     <p role="status">{message || native.error || native.cleanup_error}</p>
     <dl className="sv-definition-list">
+      <div><dt>Profilo PLC</dt><dd>{native.program_profile ?? "Da verificare all?avvio"}</dd></div>
       <div><dt>Riferimento trasmesso</dt><dd>{number(native.raw_value, 3)} kW</dd></div>
-      {[["controller_a_external_raw", "Ricevuto DB511"],
-        ["controller_a_copied_raw", "Copiato DB944"],
+      {[["controller_a_external_raw", "Buffer alternativo DB511"],
+        ["controller_a_copied_raw", "Riferimento DB944"],
         ["controller_a_input_raw", "Ingresso FB570"],
         ["controller_a_processed_raw", "Dopo selezione e rampa"],
         ["controller_fallback_a", "Fallback configurato"]].map(([key, label]) =>
