@@ -239,7 +239,11 @@ class SinvertNativeService:
             processed = struct.unpack('>f', self._read(client, 570, 140, 4))[0]
             session.feedback = {'source_matches': source == encoded, 'copied': copied == encoded,
                 'regulator_input_confirmed': actual == encoded, 'watchdog_healthy': not bool(flags & 0x12),
-                'processed_raw': processed if math.isfinite(processed) else None}
+                'processed_raw': processed if math.isfinite(processed) else None,
+                'confirmation_level': 'regulator_input' if actual == encoded else 'internal_copy' if copied == encoded else 'source_readback',
+                'external_reference_scale_confirmed': False,
+                'reference_selection_confirmed': False,
+                'physical_execution_confirmed': False}
             if all(session.feedback[k] for k in ('source_matches', 'copied', 'regulator_input_confirmed', 'watchdog_healthy')):
                 session.value = value
                 return

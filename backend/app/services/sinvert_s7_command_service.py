@@ -253,6 +253,12 @@ class SinvertS7CommandService:
                     time.sleep(.05)
                 source=read(511,32,4)
                 diag.update(source_readback=source.hex(),source_matches=source==encoded,copied=copied,regulator_input_confirmed=input_confirmed,raw_value=value)
+                diag.update(
+                    confirmation_level="regulator_input" if input_confirmed else "internal_copy" if copied else "source_readback",
+                    external_reference_scale_confirmed=False,
+                    reference_selection_confirmed=False,
+                    physical_execution_confirmed=False,
+                )
                 if source!=encoded:raise RuntimeError('Riferimento riscritto da un altro produttore PLC/SCADA: valore richiesto non mantenuto.')
                 if not copied and not bench:raise RuntimeError('Riferimento scritto, copia nel regolatore non confermata: verificare i valori letti prima di ripetere.')
                 if not input_confirmed and not bench:raise RuntimeError('Copia confermata ma ingresso FB570 non confermato: selezione e regolazione fisica non dimostrate.')

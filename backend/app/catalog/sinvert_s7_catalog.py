@@ -33,6 +33,35 @@ def build_sinvert_s7_models() -> list[InverterModel]:
         _point("controller_a_copied_raw", "Riferimento regolatore A: copiato grezzo", 944, 32, "float32"),
         _point("controller_b_copied_raw", "Riferimento regolatore B: copiato grezzo", 944, 36, "float32"),
     ]
+    parameter_source = {
+        "semantics": "documented_regulator_parameter",
+        "source": "SecuFEx Martinengo DB579 Parkregler_Parameter v3.0; 2026-12-10",
+        "layout_verification": "98-byte layout compared with archived bench DB579",
+        "physical_validation": False,
+        "section": "Configurazione fallback e dinamica FB570",
+    }
+    parameters = [
+        ("controller_fallback_a", "Fallback attivo P_ERSATZ per container", 70, "kW/container"),
+        ("controller_fallback_b", "Fallback reattivo Q_ERSATZ per container", 74, "kVA"),
+        ("controller_p_gradient", "Incremento rampa attiva P_GRADIENT", 66, "kW/ciclo"),
+        ("controller_q_gradient", "Incremento rampa reattiva Q_GRADIENT", 62, "kVA/ciclo"),
+        ("controller_p_range", "Salto attivo senza rampa P_RANGE", 52, "kW"),
+        ("controller_q_range", "Salto reattivo senza rampa Q_RANGE", 48, "kVA"),
+        ("controller_p_max_per_unit", "Potenza attiva massima per inverter", 78, "kW"),
+        ("controller_s_max_per_unit", "Potenza apparente massima per inverter", 82, "kVA"),
+        ("controller_q_max_capacitive", "Limite reattivo capacitivo", 24, ""),
+        ("controller_q_max_inductive", "Limite reattivo induttivo", 28, ""),
+        ("controller_cosphi_min_capacitive", "Limite cos phi capacitivo", 32, ""),
+        ("controller_cosphi_min_inductive", "Limite cos phi induttivo", 36, ""),
+    ]
+    for key, label, offset, unit in parameters:
+        point = _point(key, label, 579, offset, "float32")
+        points.append(replace(point, unit=unit,
+                              protocol_meta={**point.protocol_meta, **parameter_source}))
+    points.extend([
+        _point("controller_remote_input", "Remoto ricevuto da FB570", 570, 24, "bool", bit=5),
+        _point("controller_communication_fault", "Errore comunicazione in FB570", 570, 0, "bool", bit=0),
+    ])
     for unit in range(4):
         points.extend([
             _point(f"unit_{unit+1}_reference_raw", f"Unita {unit+1}: riferimento grezzo", 126, 10+150*unit),
@@ -60,8 +89,6 @@ def build_sinvert_s7_models() -> list[InverterModel]:
         _point("controller_a_scaled_raw", "Riferimento A interno moltiplicato per 1000",570,28,"float32"),
         _point("controller_available_groups", "Gruppi contati dal regolatore",570,192),
         _point("controller_output_raw", "Uscita logica FB570.DBX18.0 (soglia bassa)",570,18,"bool",bit=0),
-        _point("controller_fallback_a", "Fallback A configurato",579,70,"float32"),
-        _point("controller_fallback_b", "Fallback B configurato",579,74,"float32"),
     ])
     for unit in range(4):
         number=unit+1; hmi=842+194*unit

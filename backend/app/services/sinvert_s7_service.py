@@ -47,7 +47,7 @@ class SinvertS7Service:
         elif point.datatype in FORMATS:
             size=struct.calcsize(FORMATS[point.datatype]);bit=None
         else:raise ValueError("Tipo diagnostico S7 non supportato.")
-        documented=meta.get("semantics")=="documented_hmi"
+        documented=meta.get("semantics") in {"documented_hmi", "documented_regulator_parameter"}
         if documented:
             from app.catalog.sinvert_s7_catalog import build_sinvert_s7_models
             canonical=next((p for p in build_sinvert_s7_models()[0].telemetry_points if p.key==point.key),None)

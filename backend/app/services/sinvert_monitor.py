@@ -92,5 +92,6 @@ def build_sinvert_monitor(values, settings=None):
         'manual_enabled':settings.get('sinvert_write_mode')=='commissioning','groups':groups,
         'general_status':{'manual_on':bit(integer('hmi_unit_flags_raw'),0),'quick_stop':bit(integer('hmi_unit_flags_raw'),1),'remote':bit(integer('hmi_unit_flags_raw'),2)},
         'on_blockers':start,'power_blockers':power,'power_scale_confirmed':False,
-        'reference_chain':{key:values.get(key) for key in ['controller_a_external_raw','controller_a_copied_raw','controller_a_input_raw','controller_a_processed_raw','controller_fallback_a']},
+        'reference_chain':{key:values.get(key) for key in ['controller_a_external_raw','controller_a_copied_raw','controller_a_input_raw','controller_a_processed_raw','controller_fallback_a',
+            'controller_b_external_raw','controller_b_copied_raw','controller_b_input_raw','controller_fallback_b']},
         'note':'Feedback HMI derivati da M55; scale misure da manuale e codice. Regolazione A con scala e funzionamento fisico da validare.'}
