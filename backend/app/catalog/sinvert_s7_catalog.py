@@ -170,7 +170,8 @@ def build_sinvert_s7_models() -> list[InverterModel]:
         defaults={**diagnostic.defaults, "sinvert_write_mode": "operational",
                   "sinvert_nominal_power_kw": 0, "sinvert_reference_max_kw": 0},
         features=["regolazione nativa continua", "setpoint kW e percentuale",
-                  "verifica programma PLC", "watchdog e consensi PLC"],
+                  "verifica programma PLC", "variante Casale con verifica MC7",
+                  "watchdog e consensi PLC"],
         command_points=operational_commands,
     )
     return [diagnostic,InverterModel(brand="SINVERT",model=COMMISSIONING_MODEL,protocol="s7_tcp",transport="tcp",

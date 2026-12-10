@@ -1,6 +1,6 @@
 # Regolazione operativa SINVERT S7
 
-Il catalogo SINVERT include M/TL S7-300 - Regolazione. Il modello richiede il programma PLC identificato da sinvert_s7_command_reference.json. La verifica del programma e dei DB precede l'apertura del canale e viene ripetuta durante la sessione.
+Il catalogo SINVERT include M/TL S7-300 - Regolazione. Il modello riconosce il programma di banco identificato da sinvert_s7_command_reference.json e la variante Casale identificata da sinvert_s7_casale_reference.json. Casale richiede anche il confronto SHA256 del codice MC7 di tutti i blocchi censiti prima dell'apertura del canale. La variante riconosciuta resta vincolata alla sessione; i controlli periodici verificano dimensioni e checksum senza caricare tutto il codice durante gli invii. La verifica del programma e dei DB precede l'apertura del canale e viene ripetuta durante la sessione.
 
 ## Configurazione e avvio
 
@@ -19,3 +19,11 @@ Un errore o un intervallo tra invii superiore a 3.5 secondi interrompe la sessio
 ## Validazione
 
 Test con simulatore del PLC per invio continuativo oltre la durata della sessione di collaudo, conversione percentuale/kW attraverso il normale servizio comandi, rifiuto dei comandi senza avvio, perdita del remoto, limiti e verifica senza scrittura. Il confronto software della variante esaminata documenta i kW dell'ingresso P_AC_MAX_EVU. La prova fisica della selezione esterna e della modulazione resta da eseguire sul PLC e sugli inverter di destinazione.
+
+## Variante Casale (v1.6.14)
+
+Acquisizione in sola lettura del 10 dicembre 2026: CPU 315-2 DP, ASName Anlage_A_MS_1700_16DC. Tutti i 16 blocchi del profilo coincidono byte per byte con MC5CODE delle tabelle SUBBLK.DBF di Casale 00000027/0000002a, nell'archivio SecuFEx documentato in SINVERT_COMMENTED_REGULATOR_COMPARISON.md. Le intestazioni online sono escluse dal confronto MC7. Non e' un profilo appreso automaticamente: soltanto le impronte revisionate sono distribuite.
+
+Il profilo include OB1/OB35, FC10/30/55/60/120/350/360/402/500/501 e FB18/64/570/572. FB232/233, specifici del banco precedente, non sono richiesti da questa variante. FC500 usa FC360 per AG_RECV e T170 con S5T#5S per DB600.DBX24.4. FC500 e FC501 coincidono con i sorgenti commentati. Il percorso esterno, le copie e le posizioni DB rimangono quelli documentati sopra. Il collegamento ISO-on-TCP del CP, i consensi fisici e l'effetto sugli inverter richiedono comunque una prova sul dispositivo.
+
+GET /api/devices/{id}/sinvert/native/preflight esegue la verifica completa in sola lettura, mostra profilo, consenso remoto, watchdog, riferimento elaborato e ingresso al regolatore. Non apre il canale nativo e non modifica i bit di copia. E' rifiutato durante una sessione attiva per non ritardarne il watchdog. Il campo ready indica controlli preliminari superati, non una conferma di modulazione fisica. Il consenso remoto non viene forzato.

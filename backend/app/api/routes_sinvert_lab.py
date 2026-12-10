@@ -35,6 +35,15 @@ def native_status(device_id: str):
     return sinvert_native_service.status(device_for(device_id))
 
 
+@router.get('/{device_id}/sinvert/native/preflight')
+def native_preflight(device_id: str):
+    from app.services.sinvert_native_service import sinvert_native_service
+    try:
+        return sinvert_native_service.preflight(device_for(device_id, writable=True))
+    except Exception as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
 @router.post('/{device_id}/sinvert/native/start')
 def native_start(device_id: str, payload: NativeRequest):
     from app.services.sinvert_native_service import sinvert_native_service

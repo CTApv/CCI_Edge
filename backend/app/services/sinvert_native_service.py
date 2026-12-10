@@ -5,9 +5,7 @@ owned, conflicting app commands are refused; OFF first terminates this owner.
 S7 remains the independent readback path, never the reference write transport.
 """
 from dataclasses import dataclass, field
-from pathlib import Path
 from threading import Event, RLock, Thread
-import json
 import math
 import select
 import socket
@@ -92,6 +90,7 @@ class NativeSession:
     cleanup_error: str | None = None
     last_program_check: float = 0
     continuous: bool = False
+    program_profile: dict = field(default_factory=dict)
 
 
 class SinvertNativeService:
@@ -138,6 +137,7 @@ class SinvertNativeService:
                     'owner_device_id': session.device.device_id, 'state': session.state,
                     'remaining_seconds': 0 if session.continuous else max(0, int(session.deadline - time.monotonic())),
                     'continuous': session.continuous,
+                    'program_profile': session.program_profile.get('id', 'legacy-bench'),
                     'reference_unit': 'kW' if session.continuous else 'raw',
                     'raw_value': session.value, 'bench_cpu_only': session.bench,
                     'sent_count': session.sent_count,
@@ -149,20 +149,55 @@ class SinvertNativeService:
     def _read(client, db, offset, size):
         return bytes(client.db_read(db, offset, size))
 
-    def _verify_program(self, client):
-        from snap7.type import Block
-        reference = self.reference or json.loads((Path(__file__).parent.parent / 'catalog/sinvert_s7_command_reference.json').read_text())
+    def _verify_program(self, client, *, operational=False, profile=None):
+        from app.services.sinvert_program_profiles import select_profile, verify_profile
         require_cpu_run(client)
-        if client.get_cpu_info().ModuleTypeName.decode('latin1').strip('\0 ') != reference['cpu_module']:
-            raise ValueError('Tipo CPU diverso dal profilo verificato.')
-        for name, expected in reference['blocks'].items():
-            kind = Block.FB if name.startswith('FB') else Block.FC if name.startswith('FC') else Block.OB
-            actual = client.get_block_info(kind, int(name[2:]))
-            if any(int(getattr(actual, k)) != v for k, v in expected.items()):
-                raise ValueError(f'Programma PLC diverso dal profilo verificato ({name}).')
-        for db, size in reference.get('db_sizes', {}).items():
-            if client.get_block_info(Block.DB, int(db)).MC7Size != size:
-                raise ValueError(f'Dimensione DB{db} diversa dal profilo verificato.')
+        if profile is not None:
+            # Pin the startup profile. A running session never changes variant.
+            return verify_profile(client, profile, check_code=False)
+        return select_profile(client, operational=operational, reference=self.reference)
+
+    def preflight(self, device):
+        """Read-only program and consent check; no channel or copy gates opened."""
+        import snap7
+        if self.status(device).get('state') in {'starting', 'active', 'stopping'}:
+            raise NativeBusyError('Fermare il canale nativo prima della verifica completa del programma.')
+        identity = self.identity(device)
+        endpoint = sinvert_s7_service.endpoint_lock(*identity)
+        if not endpoint.acquire(timeout=2):
+            raise NativeBusyError('Endpoint S7 occupato.')
+        client = None
+        try:
+            if self.status(device).get('state') in {'starting', 'active', 'stopping'}:
+                raise NativeBusyError('Canale nativo occupato: verifica completa non eseguita.')
+            client = (self.client_factory or (lambda: snap7.client.Client(auto_reconnect=False)))()
+            client.connect(identity[0], identity[2], identity[3], tcp_port=identity[1])
+            profile = self._verify_program(client, operational=device.model == OPERATIONAL_MODEL)
+            template = self._read(client, 511, 0, 64)
+            value = struct.unpack('>f', self._read(client, 570, 140, 4))[0]
+            session = NativeSession(device, identity, client, None, template, value, False, 0,
+                                    float('inf'), continuous=device.model == OPERATIONAL_MODEL)
+            blockers = []
+            try:
+                self._validate_device(device, value, False)
+                self._conditions(session, client, starting=True)
+                copied = self._read(client, 944, 0, 64)
+                if template[:32] + template[36:] != copied[:32] + copied[36:]:
+                    raise ValueError('Campi non allineati fra DB511 e DB944.')
+            except Exception as exc:
+                blockers.append(str(exc))
+            return {'program_compatible': True, 'program_profile': profile.get('id', 'legacy-bench'),
+                    'ready': not blockers, 'blockers': blockers, 'write_attempted': False,
+                    'remote_consent': bool(self._read(client, 3, 0, 1)[0] & 128),
+                    'watchdog_fault': bool(self._read(client, 600, 24, 1)[0] & 16),
+                    'processed_reference_kw': value,
+                    'regulator_input_kw': struct.unpack('>f', self._read(client, 570, 2, 4))[0]}
+        finally:
+            try:
+                if client is not None:
+                    client.disconnect()
+            finally:
+                endpoint.release()
 
     @staticmethod
     def _neutral(telegram):
@@ -297,7 +332,7 @@ class SinvertNativeService:
                     connection.timeout = .6
                     if getattr(connection, 'socket', None) is not None:
                         connection.socket.settimeout(.6)
-                self._verify_program(client)
+                session.program_profile = self._verify_program(client, operational=continuous)
                 session.last_program_check = time.monotonic()
                 session.template = self._read(client, 511, 0, 64)
                 copied = self._read(client, 944, 0, 64)
@@ -395,7 +430,7 @@ class SinvertNativeService:
                             raise ValueError("Profilo del dispositivo cambiato.")
                         self._validate_device(device, session.value, session.bench)
                         if now - session.last_program_check > 15:
-                            self._verify_program(session.client)
+                            self._verify_program(session.client, profile=session.program_profile)
                             session.last_program_check = time.monotonic()
                         self._conditions(session, session.client)
                         self._send_confirm(session, session.client, session.value)

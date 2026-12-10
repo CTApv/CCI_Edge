@@ -83,6 +83,27 @@ class NativeTests(unittest.TestCase):
         if session.thread: session.thread.join(3)
         return self.service.status(self.device)
 
+    def test_preflight_reports_missing_remote_without_opening_channel_or_writing(self):
+        from app.catalog.sinvert_s7_catalog import OPERATIONAL_MODEL
+        self.device.model = OPERATIONAL_MODEL
+        self.device.connection_settings.update(sinvert_write_mode='operational',
+            sinvert_nominal_power_kw=2500, sinvert_reference_max_kw=2500)
+        self.bench_mock.return_value = {'active': False}
+        self.plc.dbs[3][0] = 0
+        result = self.service.preflight(self.device)
+        self.assertTrue(result['program_compatible'])
+        self.assertFalse(result['ready'])
+        self.assertFalse(result['remote_consent'])
+        self.assertFalse(result['write_attempted'])
+        self.assertIn('Consensi', result['blockers'][0])
+        self.assertEqual(self.plc.writes, [])
+        self.assertEqual(self.channel.frames, [])
+
+    def test_preflight_rejected_while_native_channel_is_active(self):
+        self.service.start(self.device, 450, bench=True)
+        with self.assertRaises(NativeBusyError):
+            self.service.preflight(self.device)
+
     def test_native_reference_cycle_readback_and_stop_preserve_other_bits(self):
         self.plc.dbs[100][135] = 0xa0
         status = self.service.start(self.device, 450.25, bench=True)

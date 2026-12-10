@@ -1,0 +1,100 @@
+{
+  "id": "casale-1700-ms-v1.31",
+  "cpu_module": "CPU 315-2 DP",
+  "source": "SecuFEx Casale 00000027/0000002a; MC7 compared byte for byte on 2026-12-10",
+  "blocks": {
+    "OB1": {
+      "MC7Size": 1472,
+      "CheckSum": 28210,
+      "mc7_sha256": "4fa49f35ecfe01a32c7681eaf94dac10fb29f373fa2d001606fba2c9037c575a"
+    },
+    "FC30": {
+      "MC7Size": 6420,
+      "CheckSum": 51855,
+      "mc7_sha256": "b4a1f96016beca4d00fa6f4b1d6b21308cac296757269628def1ff4a48d3e3c5"
+    },
+    "FC55": {
+      "MC7Size": 594,
+      "CheckSum": 22860,
+      "mc7_sha256": "caa89608939e0f2320c7aca61fe76b785111ddc43568658e154ebdaf701453a3"
+    },
+    "FC120": {
+      "MC7Size": 4308,
+      "CheckSum": 31914,
+      "mc7_sha256": "8e36d8fcea04835e89601acb93600f271fa4aba121035c00a4531e182ca1772f"
+    },
+    "FC501": {
+      "MC7Size": 2760,
+      "CheckSum": 4368,
+      "mc7_sha256": "c9f208e820262a23c5dad4ed94a34cb6a495010fbd1ce8ab0141fb4d494067fd"
+    },
+    "FB64": {
+      "MC7Size": 1292,
+      "CheckSum": 29356,
+      "mc7_sha256": "37cceab1dd2c4dae84b6024c56113ab207a7c43c8ed444e77c9693d9177e2d11"
+    },
+    "FB570": {
+      "MC7Size": 3026,
+      "CheckSum": 23313,
+      "mc7_sha256": "00ea0566482042ffcef0efdbb04a094413c5c8f326fb15167d1181024300a36b"
+    },
+    "FB572": {
+      "MC7Size": 532,
+      "CheckSum": 60708,
+      "mc7_sha256": "dcc46fc85d1370689d7b3eb70c7fb76dbd6329ea92f27be2e1839d7547cbef78"
+    },
+    "FC10": {
+      "MC7Size": 4706,
+      "CheckSum": 59415,
+      "mc7_sha256": "08e3d2f004fed325272d70b14e07c5bd7ecca1003ebffe919dcde45ccc9561d5"
+    },
+    "FC60": {
+      "MC7Size": 4162,
+      "CheckSum": 26829,
+      "mc7_sha256": "ca0453f47aa8a2c78555c55091bd3115fa2d91aff38fd31d2dd7e6bdaf8e04b6"
+    },
+    "FC402": {
+      "MC7Size": 9756,
+      "CheckSum": 18032,
+      "mc7_sha256": "22329ac31df330cf22fbeeea3dbe9d5ec17d569107809234cb09bb540695a7c7"
+    },
+    "FB18": {
+      "MC7Size": 162,
+      "CheckSum": 4938,
+      "mc7_sha256": "97b1dbbf8d217f485c14b3769453eca2723cb93882fe8364bcfbbd939a9d42d5"
+    },
+    "FC500": {
+      "MC7Size": 732,
+      "CheckSum": 40259,
+      "mc7_sha256": "0ce4e65fc323c319ad5ef10240e2b1ddedf1264e0b7fff79ce7e9751a1d1c6aa"
+    },
+    "OB35": {
+      "MC7Size": 5014,
+      "CheckSum": 63307,
+      "mc7_sha256": "a014d9463a556f373ab903063aa17a2866ff4a9852916fb48ae6fca26c9b0ebb"
+    },
+    "FC350": {
+      "MC7Size": 1628,
+      "CheckSum": 54292,
+      "mc7_sha256": "9da64a535131e8baac74f3e052f9608cf6b41c5098ce509744d65d56469e17ed"
+    },
+    "FC360": {
+      "MC7Size": 1170,
+      "CheckSum": 10069,
+      "mc7_sha256": "653b67c9baee52b5d784cc8a9daf98c5c8c91fe2f68fb92a4482bd381054e715"
+    }
+  },
+  "db_sizes": {
+    "64": 164,
+    "100": 158,
+    "120": 298,
+    "126": 600,
+    "511": 64,
+    "600": 64,
+    "944": 64,
+    "401": 640,
+    "402": 1618,
+    "570": 246,
+    "579": 98
+  }
+}
