@@ -4,7 +4,7 @@ import math
 from time import monotonic, sleep
 
 from app.catalog.xantrex_gt500_catalog import (
-    GT500_E_MODELS, GT500_GATEWAY_DRIVER, GT500_FIELD_FIRMWARE,
+    GT250_E_MODELS, PVGT_MODELS, GT500_GATEWAY_DRIVER, GT500_FIELD_FIRMWARE, GT250_SUPPORTED_FIRMWARE,
     build_gt500_gateway_points, build_gt500_gateway_commands,
 )
 from app.core.connection_settings import get_poll_timeout_seconds
@@ -24,8 +24,8 @@ class Gt500WriteResult:
 class XantrexGt500Service:
     @staticmethod
     def _endpoint(device):
-        if device.brand != "Xantrex" or device.model not in GT500_E_MODELS:
-            raise ValueError("PVGT12542EDI richiede il profilo GT500 E/GI dedicato.")
+        if device.brand != "Xantrex" or device.model not in PVGT_MODELS:
+            raise ValueError("PVGT12542EDI richiede il profilo GT250/GT500 E dedicato.")
         if device.protocol != "modbus_tcp" or device.transport != "tcp":
             raise ValueError("PVGT12542EDI richiede Modbus TCP, non RTU o Xanbus.")
         settings = device.connection_settings
@@ -44,13 +44,20 @@ class XantrexGt500Service:
             raise ValueError("Mappa PVGT diversa da quella documentata.")
 
     @staticmethod
-    def _read(client, unit):
-        response = client.read_holding_registers(0, count=34, device_id=unit)
-        words = list(getattr(response, "registers", []))
-        if response.isError() or len(words) != 34:
-            raise RuntimeError("Risposta PVGT incompleta o non valida.")
-        if any(type(word) is not int or not 0 <= word <= 65535 for word in words):
-            raise RuntimeError("Parole PVGT non valide.")
+    def _read(client, unit, *, warmup_attempts=1):
+        # A newly opened GT250 session can return status 1 and zero-filled data
+        # while the serial side refreshes. Retry only that state, on this client,
+        # with a fixed budget. Never mask a link fault (4) or malformed response.
+        for attempt in range(warmup_attempts):
+            response = client.read_holding_registers(0, count=34, device_id=unit)
+            words = list(getattr(response, "registers", []))
+            if response.isError() or len(words) != 34:
+                raise RuntimeError("Risposta PVGT incompleta o non valida.")
+            if any(type(word) is not int or not 0 <= word <= 65535 for word in words):
+                raise RuntimeError("Parole PVGT non valide.")
+            if words[0] != 1 or attempt == warmup_attempts - 1:
+                break
+            sleep(1.0)
         if words[0] != 0:
             raise RuntimeError(f"Gateway PVGT: dati inverter non validi (stato {words[0]}).")
         if (words[1] not in {2, 4, 5, 6} or words[2] not in range(8)
@@ -66,7 +73,8 @@ class XantrexGt500Service:
             self._validate_point(point, canonical)
 
         def operation(client):
-            words = self._read(client, unit)
+            words = self._read(client, unit,
+                warmup_attempts=5 if device.model in GT250_E_MODELS else 1)
             values = {}
             for point in points:
                 value = words[point.address]
@@ -85,6 +93,7 @@ class XantrexGt500Service:
             "physical_execution_confirmed": False, "stage": "preflight"}
         try:
             host, port, unit = self._endpoint(device)
+            expected_firmware = GT250_SUPPORTED_FIRMWARE if device.model in GT250_E_MODELS else GT500_FIELD_FIRMWARE
             self._validate_point(point, {p.key: p for p in build_gt500_gateway_commands()})
             if device.connection_settings.get("xantrex_pvgt_control_enabled") is not True:
                 raise ValueError("Controllo PVGT non abilitato: confermare prima la mappa del gateway sul sito.")
@@ -98,9 +107,10 @@ class XantrexGt500Service:
                 # Convert network errors to RuntimeError so the connection manager
                 # cannot replay a write whose acceptance is uncertain.
                 try:
-                    before = self._read(client, unit)
-                    if tuple(before[6:8]) != GT500_FIELD_FIRMWARE:
-                        raise ValueError("Firmware PVGT non collaudato per la scrittura MPPT.")
+                    before = self._read(client, unit,
+                        warmup_attempts=5 if device.model in GT250_E_MODELS else 1)
+                    if tuple(before[6:8]) != expected_firmware:
+                        raise ValueError("Firmware PVGT non supportato per la scrittura MPPT su questo modello.")
                     if before[3] or before[2] == 7:
                         raise ValueError(f"Inverter in guasto 0x{before[3]:04X}: comando sospeso.")
                     if before[1] != 4 or before[2] not in {2, 3, 4}:
@@ -126,7 +136,7 @@ class XantrexGt500Service:
                         diagnostics["observed_percent"] = after[31]
                         if after[3] or after[2] == 7:
                             raise RuntimeError(f"Guasto inverter durante conferma: 0x{after[3]:04X}.")
-                        if tuple(after[6:8]) != GT500_FIELD_FIRMWARE:
+                        if tuple(after[6:8]) != expected_firmware:
                             raise RuntimeError("Identita firmware cambiata durante il comando.")
                         if after[31] == encoded:
                             diagnostics["readback_confirmed"] = True

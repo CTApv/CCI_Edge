@@ -3,6 +3,8 @@ from app.models.inverter_model import InverterModel, InverterPoint
 
 GT500_GATEWAY_DRIVER = "xantrex_gt500_pvgt"
 GT500_E_MODELS = ("GT500 E / PVGT12542EDI", "GT500 E GI / PVGT12542EDI")
+GT250_E_MODELS = ("GT250 E / PVGT1254EDI",)
+PVGT_MODELS = (*GT500_E_MODELS, *GT250_E_MODELS)
 GT500_NATIVE_MODELS = ("GT500 MVX", "GT500 MVX PG", "GT500 480", "GT500 480 PG", "GT500 600", "GT500 600 PG")
 GT500_E_SOURCE = "https://manualzilla.com/doc/6114549/manuale-uso-gt500e--gt630e"
 GT500_MVX_SOURCE = "https://iproduct.ils.org.tw/ProductClass/download.aspx?f=Manual%2FProduct%2F71%2FGT500_Operation_EN.pdf"
@@ -10,10 +12,12 @@ GT500_480_SOURCE = "https://manuals.plus/m/70d4e9da29e4257c43c19b8c40b4dc794c346
 
 
 def is_gt500_family(brand: str, model: str) -> bool:
-    return brand == "Xantrex" and model in (*GT500_E_MODELS, *GT500_NATIVE_MODELS)
+    # Keep this public helper for callers of the original GT500 integration.
+    return brand == "Xantrex" and model in (*PVGT_MODELS, *GT500_NATIVE_MODELS)
 
 
 GT500_FIELD_FIRMWARE = (0x0710, 0x0C0D)
+GT250_SUPPORTED_FIRMWARE = (0x1104, 0x250E)
 GT500_SYSTEM_STATES = {0: "Inizializzazione", 1: "Disabilitato", 2: "Attesa DC", 3: "Avvio",
     4: "Produzione MPPT", 5: "Corrente manuale", 6: "Test matrice", 7: "Guasto"}
 
@@ -44,7 +48,7 @@ def build_gt500_gateway_points() -> list[InverterPoint]:
     return [InverterPoint(key=key, label=label, kind="telemetry", register_type="holding",
         address=address, length=1, datatype=datatype, scale=scale, unit=unit, protocol_meta={
             "driver": GT500_GATEWAY_DRIVER, "manual_register": address + 1,
-            "section": "GT500 E / PVGT12542EDI", "heartbeat": address == 0, **meta,
+            "section": "Xantrex E / PVGT", "heartbeat": address == 0, **meta,
         }) for key, label, address, datatype, scale, unit, meta in fields]
 
 
@@ -60,19 +64,26 @@ def build_xantrex_gt500_models(protocol: str, transport: str) -> list[InverterMo
         return []
     profiles = []
     if protocol == "modbus_tcp":
-        for name in GT500_E_MODELS:
+        for name in PVGT_MODELS:
+            gt250 = name in GT250_E_MODELS
             profiles.append(InverterModel(brand="Xantrex", model=name, protocol=protocol, transport=transport,
                 defaults={"host": "192.168.1.254", "port": 502, "unit_id": 1,
                     "timeout_seconds": 2.0, "retries": 0, "poll_interval_seconds": 15,
                     "test_register": 0, "test_function": "holding", "test_count": 34, "xantrex_pvgt_control_enabled": False},
-                features=["Telemetria PVGT e stato guasti", "Limite MPPT 0-100%, passo 1%",
-                    "Conferma ritardata del riferimento", "Comandi solo dopo collaudo del gateway"],
+                features=(["Telemetria GT250 E via PVGT", "Attesa dati validi sulla stessa sessione TCP",
+                    "Limite MPPT 0-100% con rilettura; abilitazione esplicita sul sito"] if gt250 else ["Telemetria PVGT e stato guasti", "Limite MPPT 0-100%, passo 1%",
+                    "Conferma ritardata del riferimento", "Comandi solo dopo collaudo del gateway"]),
                 telemetry_points=build_gt500_gateway_points(), command_points=build_gt500_gateway_commands(),
                 catalog_meta={"series": "GT500 E / gateway PVGT", "verification_status": "field_tested" if name == GT500_E_MODELS[0] else "documented_not_field_tested",
                     "field_tested": name == GT500_E_MODELS[0], "source_document": "Schneider/Xantrex 975-0582-01-01",
                     "source_version": "Giugno 2010 Rev B, tabella 1-1", "source_url": GT500_E_SOURCE,
                     "last_reviewed_at": "2026-11-27", "operational": True, "discovery_enabled": False, "scope": "pvgt_mppt_control",
                     "notes": "GT500 E collaudato su gateway Schneider XAGT10042ED, firmware inverter 0710/0C0D. Abilitare xantrex_pvgt_control_enabled solo dopo verifica della mappa sul sito. Limite corrente MPPT persistente, non APC ID 85/86; nessuna scadenza automatica. Una sola sessione TCP condivisa da polling e comandi. Guasti sospendono i comandi. Variante GI da collaudare separatamente."}))
+            if gt250:
+                profiles[-1].catalog_meta.update(series="GT250 E / gateway PVGT",
+                    verification_status="documented_not_field_tested", field_tested=False,
+                    scope="pvgt_gt250_mppt_control", last_reviewed_at="2026-12-12",
+                    notes="Mappa PVGT tabella 1-1, indirizzi PDU zero-based. Firmware supportato 1104/250E. Letture iniziali con stato 1 ritentate sulla stessa sessione; stati non validi non pubblicati come potenza zero. Scala potenza 0.1 kW da verificare rispetto al display sul sito. FC16 registro 32 con consenso xantrex_pvgt_control_enabled e rilettura ritardata. Collaudo fisico della modulazione richiesto sul sito.")
 
     for name in GT500_NATIVE_MODELS:
         mvx = "MVX" in name

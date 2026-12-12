@@ -387,7 +387,7 @@ def resolve_runtime_status(
 
     # PVGT communication remains healthy when the inverter itself is faulted.
     # Preserve that distinction for fleet dispatch (which suspends faulted units).
-    if device.brand == "Xantrex" and device.model in {"GT500 E / PVGT12542EDI", "GT500 E GI / PVGT12542EDI"} and cache_entry is not None:
+    if device.brand == "Xantrex" and device.model in {"GT250 E / PVGT1254EDI", "GT500 E / PVGT12542EDI", "GT500 E GI / PVGT12542EDI"} and cache_entry is not None:
         values = {point.key: point.value for point in cache_entry.telemetry if point.quality == "valid"}
         if values.get("fault_code", 0) != 0 or values.get("system_state") == 7:
             return "fault"

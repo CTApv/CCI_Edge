@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from app.api.routes_catalog import list_catalog_models
-from app.catalog.xantrex_gt500_catalog import GT500_E_MODELS, GT500_NATIVE_MODELS, build_xantrex_gt500_models
+from app.catalog.xantrex_gt500_catalog import GT500_E_MODELS, GT250_E_MODELS, PVGT_MODELS, GT500_NATIVE_MODELS, build_xantrex_gt500_models
 from app.catalog.xantrex_catalog import build_xantrex_gt_models
 from app.schemas.protocol_schemas import ProtocolTestRequest
 from app.services.active_power_limit_resolver import active_power_limit_resolver
@@ -32,7 +32,7 @@ class XantrexGt500Tests(unittest.TestCase):
 
     def test_all_eight_families_are_separate_from_legacy(self):
         models = build_xantrex_gt_models('modbus_tcp', 'tcp')
-        self.assertEqual({m.model for m in models}, {'GT Series', *GT500_E_MODELS, *GT500_NATIVE_MODELS})
+        self.assertEqual({m.model for m in models}, {'GT Series', *PVGT_MODELS, *GT500_NATIVE_MODELS})
         self.assertEqual(len(build_xantrex_gt500_models('modbus_rtu', 'serial')), 6)
         for model in self.models:
             if model.model in GT500_NATIVE_MODELS:
@@ -99,7 +99,7 @@ class XantrexGt500Tests(unittest.TestCase):
 
     def test_every_family_blocks_generic_commands_and_broadcast(self):
         command = build_xantrex_gt_models('modbus_tcp', 'tcp')[0].command_points[0]
-        for name in (*GT500_E_MODELS, *GT500_NATIVE_MODELS):
+        for name in (*PVGT_MODELS, *GT500_NATIVE_MODELS):
             self.device.model = name
             self.assertFalse(inverter_io_service.write_command(self.device, command, 0).success)
             self.assertIsNone(inverter_io_service.build_command_broadcast_signature(self.device, command, 0))
@@ -123,9 +123,9 @@ class XantrexGt500Tests(unittest.TestCase):
 
     def test_catalog_describes_real_capabilities(self):
         entries = [m for m in list_catalog_models() if m['brand'] == 'Xantrex' and m['model'] != 'GT Series']
-        self.assertEqual(len(entries), 14)
+        self.assertEqual(len(entries), 15)
         for entry in entries:
-            operational = entry['model'] in GT500_E_MODELS
+            operational = entry['model'] in PVGT_MODELS
             self.assertEqual(entry['capabilities']['has_active_power_limit'], operational)
             self.assertEqual(entry['capabilities']['supports_power_history'], operational)
             self.assertEqual(entry['command_count'], int(operational))
@@ -136,7 +136,7 @@ class XantrexGt500Tests(unittest.TestCase):
         service = ProtocolTestService()
         for descriptor in service._get_discovery_descriptors('tcp'):
             for profile in descriptor.candidate_profiles:
-                self.assertNotIn(profile[1], (*GT500_E_MODELS, *GT500_NATIVE_MODELS))
+                self.assertNotIn(profile[1], (*PVGT_MODELS, *GT500_NATIVE_MODELS))
 
     def test_metadata_survives_profile_overrides(self):
         self.device.profile_overrides = {'defaults': {'timeout_seconds': 3}}

@@ -2,7 +2,7 @@ from app.catalog.solaredge_catalog import POWER_DRIVER
 from app.services.solaredge_power_service import solaredge_power_service
 from app.catalog.fimer_pvs_catalog import PVS_DRIVER
 from app.services.fimer_pvs_service import fimer_pvs_service, is_pvs_device
-from app.catalog.xantrex_gt500_catalog import GT500_GATEWAY_DRIVER, GT500_E_MODELS, is_gt500_family
+from app.catalog.xantrex_gt500_catalog import GT500_GATEWAY_DRIVER, PVGT_MODELS, is_gt500_family
 from app.services.xantrex_gt500_service import xantrex_gt500_service
 from app.services.fronius_sunspec_service import FRONIUS_DRIVER, fronius_sunspec_service
 from app.catalog.sma_stp60_catalog import SMA_DRIVER
@@ -189,7 +189,7 @@ class InverterIoService:
             values = fimer_pvs_service.read_points(device, points)
             return TelemetryReadResult(self._apply_point_scaling(points, values), PVS_DRIVER)
         if is_gt500_family(getattr(device, "brand", ""), getattr(device, "model", "")):
-            if device.model not in GT500_E_MODELS:
+            if device.model not in PVGT_MODELS:
                 raise ValueError("Sottofamiglia GT500 non operativa: mappa Modbus da acquisire.")
             values = xantrex_gt500_service.read_points(device, points)
             return TelemetryReadResult(self._apply_point_scaling(points, values), GT500_GATEWAY_DRIVER)
