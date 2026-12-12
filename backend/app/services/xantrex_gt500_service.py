@@ -1,7 +1,10 @@
 """European PVGT gateway: one shared TCP session, bounded reads and FC16 writes."""
 from dataclasses import dataclass
+from contextlib import contextmanager
 import math
 from time import monotonic, sleep
+
+from pymodbus.exceptions import ConnectionException, ModbusIOException
 
 from app.catalog.xantrex_gt500_catalog import (
     GT250_E_MODELS, PVGT_MODELS, GT500_GATEWAY_DRIVER, GT500_FIELD_FIRMWARE, GT250_SUPPORTED_FIRMWARE,
@@ -12,6 +15,21 @@ from app.services.connection_manager import connection_manager
 
 READBACK_TIMEOUT_SECONDS = 12.0
 READBACK_INTERVAL_SECONDS = 0.5
+GT250_READ_BUDGET_SECONDS = 18.0
+GT250_MAX_READS = 9
+GT250_READ_PAUSE_SECONDS = 1.0
+TRANSIENT_TCP_ERRORS = (OSError, ConnectionException, ModbusIOException)
+
+
+@contextmanager
+def _bounded_read_timeout(client, remaining):
+    params = client.comm_params
+    original = params.timeout_connect
+    params.timeout_connect = min(original, 3.0, remaining)
+    try:
+        yield
+    finally:
+        params.timeout_connect = original
 
 
 @dataclass(frozen=True)
@@ -44,20 +62,19 @@ class XantrexGt500Service:
             raise ValueError("Mappa PVGT diversa da quella documentata.")
 
     @staticmethod
-    def _read(client, unit, *, warmup_attempts=1):
-        # A newly opened GT250 session can return status 1 and zero-filled data
-        # while the serial side refreshes. Retry only that state, on this client,
-        # with a fixed budget. Never mask a link fault (4) or malformed response.
-        for attempt in range(warmup_attempts):
-            response = client.read_holding_registers(0, count=34, device_id=unit)
-            words = list(getattr(response, "registers", []))
-            if response.isError() or len(words) != 34:
-                raise RuntimeError("Risposta PVGT incompleta o non valida.")
-            if any(type(word) is not int or not 0 <= word <= 65535 for word in words):
-                raise RuntimeError("Parole PVGT non valide.")
-            if words[0] != 1 or attempt == warmup_attempts - 1:
-                break
-            sleep(1.0)
+    def _read_frame(client, unit):
+        response = client.read_holding_registers(0, count=34, device_id=unit)
+        if isinstance(response, ModbusIOException):
+            raise response
+        words = list(getattr(response, "registers", []))
+        if response.isError() or len(words) != 34:
+            raise RuntimeError("Risposta PVGT incompleta o non valida.")
+        if any(type(word) is not int or not 0 <= word <= 65535 for word in words):
+            raise RuntimeError("Parole PVGT non valide.")
+        return words
+
+    @staticmethod
+    def _validate_frame(words):
         if words[0] != 0:
             raise RuntimeError(f"Gateway PVGT: dati inverter non validi (stato {words[0]}).")
         if (words[1] not in {2, 4, 5, 6} or words[2] not in range(8)
@@ -66,6 +83,53 @@ class XantrexGt500Service:
             raise RuntimeError("Firma/stati PVGT incoerenti con la mappa GT500 E.")
         return words
 
+    def _read(self, client, unit):
+        return self._validate_frame(self._read_frame(client, unit))
+
+    @staticmethod
+    def _gt250_deadline(device):
+        return monotonic() + float(device.connection_settings.get(
+            "xantrex_pvgt_read_budget_seconds", GT250_READ_BUDGET_SECONDS,
+        ))
+
+    def _read_gt250(self, client, unit, deadline, *, diagnostics=None):
+        failures = 0
+        reconnected = False
+        reason = "budget esaurito"
+        for attempt in range(GT250_MAX_READS):
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                break
+            try:
+                if failures >= 2 and not reconnected:
+                    client.close()
+                    reconnected = True
+                    if diagnostics is not None:
+                        diagnostics["tcp_reconnects"] = 1
+                with _bounded_read_timeout(client, remaining):
+                    if not client.is_socket_open() and not client.connect():
+                        raise ConnectionError("Riconnessione PVGT non riuscita.")
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    break
+                with _bounded_read_timeout(client, remaining):
+                    words = self._read_frame(client, unit)
+            except TRANSIENT_TCP_ERRORS as exc:
+                failures += 1
+                reason = f"timeout o connessione interrotta: {exc}"
+                if diagnostics is not None:
+                    diagnostics["transient_read_errors"] = diagnostics.get("transient_read_errors", 0) + 1
+            else:
+                failures = 0
+                if words[0] != 1:
+                    return self._validate_frame(words)
+                reason = "dati inverter non validi (stato 1)"
+            if attempt + 1 < GT250_MAX_READS and deadline - monotonic() > GT250_READ_PAUSE_SECONDS:
+                sleep(GT250_READ_PAUSE_SECONDS)
+            else:
+                break
+        raise RuntimeError(f"Lettura GT250 E non confermata: {reason}.")
+
     def read_points(self, device, points):
         host, port, unit = self._endpoint(device)
         canonical = {p.key: p for p in build_gt500_gateway_points()}
@@ -73,8 +137,10 @@ class XantrexGt500Service:
             self._validate_point(point, canonical)
 
         def operation(client):
-            words = self._read(client, unit,
-                warmup_attempts=5 if device.model in GT250_E_MODELS else 1)
+            words = (
+                self._read_gt250(client, unit, self._gt250_deadline(device))
+                if device.model in GT250_E_MODELS else self._read(client, unit)
+            )
             values = {}
             for point in points:
                 value = words[point.address]
@@ -93,7 +159,8 @@ class XantrexGt500Service:
             "physical_execution_confirmed": False, "stage": "preflight"}
         try:
             host, port, unit = self._endpoint(device)
-            expected_firmware = GT250_SUPPORTED_FIRMWARE if device.model in GT250_E_MODELS else GT500_FIELD_FIRMWARE
+            gt250 = device.model in GT250_E_MODELS
+            expected_firmware = GT250_SUPPORTED_FIRMWARE if gt250 else GT500_FIELD_FIRMWARE
             self._validate_point(point, {p.key: p for p in build_gt500_gateway_commands()})
             if device.connection_settings.get("xantrex_pvgt_control_enabled") is not True:
                 raise ValueError("Controllo PVGT non abilitato: confermare prima la mappa del gateway sul sito.")
@@ -107,8 +174,10 @@ class XantrexGt500Service:
                 # Convert network errors to RuntimeError so the connection manager
                 # cannot replay a write whose acceptance is uncertain.
                 try:
-                    before = self._read(client, unit,
-                        warmup_attempts=5 if device.model in GT250_E_MODELS else 1)
+                    before = (
+                        self._read_gt250(client, unit, self._gt250_deadline(device), diagnostics=diagnostics)
+                        if gt250 else self._read(client, unit)
+                    )
                     if tuple(before[6:8]) != expected_firmware:
                         raise ValueError("Firmware PVGT non supportato per la scrittura MPPT su questo modello.")
                     if before[3] or before[2] == 7:
@@ -121,18 +190,34 @@ class XantrexGt500Service:
                             observed_percent=encoded, unchanged=True)
                         return
                     diagnostics.update(stage="write", write_attempted=True)
-                    response = client.write_registers(31, [encoded], device_id=unit)
-                    if response.isError():
-                        raise RuntimeError("Scrittura limite MPPT rifiutata dal gateway.")
-                    if getattr(response, "address", None) != 31 or getattr(response, "count", None) != 1:
-                        raise RuntimeError("Risposta FC16 PVGT non coerente con il singolo registro scritto.")
-                    diagnostics.update(write_accepted=True, stage="readback")
+                    try:
+                        response = client.write_registers(31, [encoded], device_id=unit)
+                        if isinstance(response, ModbusIOException):
+                            raise response
+                    except TRANSIENT_TCP_ERRORS as exc:
+                        if not gt250:
+                            raise
+                        diagnostics["write_ack_error"] = str(exc)
+                    else:
+                        if response.isError():
+                            raise RuntimeError("Scrittura limite MPPT rifiutata dal gateway.")
+                        if getattr(response, "address", None) != 31 or getattr(response, "count", None) != 1:
+                            message = "Risposta FC16 PVGT non coerente con il singolo registro scritto."
+                            if not gt250:
+                                raise RuntimeError(message)
+                            diagnostics["write_ack_error"] = message
+                        else:
+                            diagnostics["write_accepted"] = True
+                    diagnostics["stage"] = "readback"
                     deadline = monotonic() + READBACK_TIMEOUT_SECONDS
                     # Gateway telemetry is cached for several seconds. An ACK is
                     # not evidence of application, and an immediate old value is normal.
                     while monotonic() < deadline:
                         sleep(READBACK_INTERVAL_SECONDS)
-                        after = self._read(client, unit)
+                        after = (
+                            self._read_gt250(client, unit, deadline, diagnostics=diagnostics)
+                            if gt250 else self._read(client, unit)
+                        )
                         diagnostics["observed_percent"] = after[31]
                         if after[3] or after[2] == 7:
                             raise RuntimeError(f"Guasto inverter durante conferma: 0x{after[3]:04X}.")
@@ -143,7 +228,10 @@ class XantrexGt500Service:
                             return
                     raise RuntimeError("Limite inviato ma rilettura non confermata entro 12 s; esito incerto.")
                 except Exception as exc:
-                    raise RuntimeError(str(exc)) from exc
+                    message = str(exc)
+                    if gt250 and diagnostics["write_attempted"] and diagnostics["stage"] == "readback":
+                        message = f"Esito scrittura incerto: {message}"
+                    raise RuntimeError(message) from exc
 
             # Match polling's timeout to retain its existing single-client TCP
             # session. A different write timeout would recreate that connection.

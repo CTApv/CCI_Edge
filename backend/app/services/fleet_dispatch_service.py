@@ -1,12 +1,13 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from math import ceil
+from math import ceil, floor
 from threading import Event, Lock, Thread
 from time import monotonic
 from typing import Callable
 
 from app.config import settings
+from app.catalog.xantrex_gt500_catalog import GT250_E_MODELS
 from app.logger import get_logger
 from app.models.inverter_model import InverterPoint
 from app.services.active_power_limit_readback_resolver import (
@@ -1042,6 +1043,13 @@ class FleetDispatchService:
                 resolved_max_value=None,
             )
 
+        if (device.brand == "Xantrex" and device.model in GT250_E_MODELS
+                and device.connection_settings.get("xantrex_pvgt_control_enabled") is not True):
+            return _ResolvedFleetTarget(
+                eligibility="ineligible", eligibility_reason="Controllo MPPT GT250 E disabilitato.",
+                inverter_model=inverter_model, command_point=None, command_key=None,
+                resolved_value=None, resolved_unit=None, resolved_max_value=None,
+            )
         resolution = active_power_limit_resolver.resolve_for_write(inverter_model, desired_percent)
         if resolution is None:
             return _ResolvedFleetTarget(
@@ -1124,7 +1132,21 @@ class FleetDispatchService:
             )
             return control_state, self._build_dispatch_result(control_state)
 
-        endpoint_backoff_note = self._endpoint_backoff_note(device)
+        gt250 = device.brand == "Xantrex" and device.model in GT250_E_MODELS
+        uncertain_write = (
+            gt250 and previous_state is not None
+            and preserved_fields["last_dispatch_at"] is not None
+            and (previous_state.last_error or "").startswith("Esito scrittura incerto:")
+        )
+        if uncertain_write and (device.status != "online" or not readback.confirmed):
+            control_state = replace(
+                previous_state, device_status=device.status, control_state="pending",
+                telemetry_confirmed=False, last_applied_percent=None,
+                note="Scrittura GT250 E incerta. In attesa della rilettura, senza reinvio.",
+            )
+            return control_state, self._build_dispatch_result(control_state)
+
+        endpoint_backoff_note = None if uncertain_write else self._endpoint_backoff_note(device)
         if endpoint_backoff_note is not None:
             control_state = FleetDeviceControlState(
                 device_id=device.device_id,
@@ -1206,6 +1228,8 @@ class FleetDispatchService:
             and preserved_fields["last_sent_percent"] == desired_percent
             and readback.supported
             and not refresh_due
+            and (not gt250 or readback.confirmed
+                 or (previous_state is not None and previous_state.last_dispatch_outcome == "ok"))
         ):
             if readback.fresh and readback.confirmed:
                 control_state = FleetDeviceControlState(
@@ -1246,7 +1270,7 @@ class FleetDispatchService:
                 device_status=device.status,
                 eligibility="eligible",
                 eligibility_reason=None,
-                control_state="aligned",
+                control_state="pending" if gt250 else "aligned",
                 desired_percent=desired_percent,
                 desired_updated_at=desired_updated_at,
                 desired_source=desired_source,
@@ -1396,6 +1420,7 @@ class FleetDispatchService:
             command_resolved_value = self._float_or_none(diagnostics.get("resolved_value"))
             command_resolved_unit = self._string_or_none(diagnostics.get("resolved_unit"))
             if readback.supported:
+                gt250_confirmed = gt250 and diagnostics.get("readback_confirmed") is True
                 control_state = FleetDeviceControlState(
                     device_id=device.device_id,
                     name=device.name,
@@ -1406,21 +1431,22 @@ class FleetDispatchService:
                     device_status=device.status,
                     eligibility="eligible",
                     eligibility_reason=None,
-                    control_state="aligned",
+                    control_state="aligned" if not gt250 or gt250_confirmed else "pending",
                     desired_percent=desired_percent,
                     desired_updated_at=desired_updated_at,
                     desired_source=desired_source,
                     desired_source_priority=desired_source_priority,
                     last_sent_percent=desired_percent,
-                    last_applied_percent=None,
-                    telemetry_confirmed=False,
+                    last_applied_percent=self._float_or_none(diagnostics.get("observed_percent")) if gt250_confirmed else None,
+                    telemetry_confirmed=gt250_confirmed,
                     last_command=response.command,
                     last_resolved_value=command_resolved_value,
                     last_resolved_unit=command_resolved_unit,
                     last_dispatch_outcome="ok",
                     last_dispatch_at=dispatch_at,
                     last_error=None,
-                    note=self._build_post_dispatch_pending_note(readback),
+                    note=("Riferimento MPPT confermato dal driver." if gt250_confirmed
+                          else self._build_post_dispatch_pending_note(readback)),
                 )
             else:
                 control_state = FleetDeviceControlState(
@@ -1696,10 +1722,13 @@ class FleetDispatchService:
         )
         cache_timestamp = None if cache_entry is None else cache_entry.timestamp
         is_fresh = self._is_timestamp_not_older(cache_timestamp, reference_timestamp)
+        confirmed = evaluation.confirmed
+        if device.brand == "Xantrex" and device.model in GT250_E_MODELS:
+            confirmed = confirmed and evaluation.observed_percent == floor(desired_percent + 0.5)
         return _TelemetryReadbackStatus(
             supported=evaluation.supported,
             fresh=is_fresh,
-            confirmed=evaluation.confirmed and is_fresh,
+            confirmed=confirmed and is_fresh,
             observed_percent=evaluation.observed_percent,
             observed_value=evaluation.observed_value,
             observed_unit=evaluation.observed_unit,

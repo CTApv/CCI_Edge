@@ -185,6 +185,7 @@ _INT_RANGES: dict[str, tuple[int, int | None]] = {
 }
 
 _FLOAT_RANGES: dict[str, tuple[float, float | None]] = {
+    "xantrex_pvgt_read_budget_seconds": (5.0, 30.0),
     "timeout_seconds": (0.05, 60.0),
     "poll_timeout_seconds": (0.05, 60.0),
     "write_timeout_seconds": (0.05, 60.0),
