@@ -87,17 +87,11 @@ function date(value: string) {
 function toggle(values: string[], v: string) {
   return values.includes(v) ? values.filter((x) => x !== v) : [...values, v];
 }
-function api<T>(
-  url: string,
-  token = "",
-  body?: unknown,
-  method = body ? "POST" : "GET",
-) {
+function api<T>(url: string, body?: unknown, method = body ? "POST" : "GET") {
   return request<T>("/notifications/" + url, {
     method,
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: "Bearer " + token } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
     cache: "no-store",
@@ -169,9 +163,7 @@ export function Notifications() {
   );
 }
 function Panel({ close }: { close: () => void }) {
-  const [setup, init] = useState<boolean>(),
-    [token, auth] = useState(""),
-    [data, set] = useState<Data>(),
+  const [data, set] = useState<Data>(),
     [cfg, edit] = useState<Config>(),
     [status, show] = useState<Status>(),
     [tab, go] = useState(0),
@@ -181,16 +173,24 @@ function Panel({ close }: { close: () => void }) {
     [clear, erase] = useState(false),
     [addresses, write] = useState("");
   useEffect(() => {
-    api<{ setup: boolean }>("access")
-      .then((x) => init(x.setup))
-      .catch((e) => tell(String(e)));
+    let active = true;
+    api<Data>("config")
+      .then((d) => {
+        if (active) load(d);
+      })
+      .catch((e) => {
+        if (active) tell(String(e));
+      });
+    return () => {
+      active = false;
+    };
   }, []);
   useEffect(() => {
-    if (!token) return;
+    if (!data) return;
     let active = true;
     async function refresh() {
       try {
-        const next = await api<Status>("status", token);
+        const next = await api<Status>("status");
         if (active) show(next);
       } catch (e) {
         if (active) {
@@ -205,7 +205,7 @@ function Panel({ close }: { close: () => void }) {
       active = false;
       clearInterval(timer);
     };
-  }, [token]);
+  }, [data]);
   function load(d: Data) {
     set(d);
     const c = d.config;
@@ -242,7 +242,6 @@ function Panel({ close }: { close: () => void }) {
   );
   function exit() {
     if (dirty && !window.confirm("Chiudere e scartare le modifiche?")) return;
-    if (token) void api("session", token, undefined, "DELETE").catch(() => {});
     close();
   }
   function patch(part: Partial<Config>) {
@@ -251,66 +250,14 @@ function Panel({ close }: { close: () => void }) {
   }
   if (!data || !cfg)
     return (
-      <Modal title="Centro notifiche" close={exit} eyebrow="Accesso locale">
-        <form
-          className="nc nc-login"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const form = new FormData(e.currentTarget);
-            const pw = form.get("pw");
-            if (setup && pw !== form.get("confirm"))
-              return tell("Le password non coincidono.");
-            void run(async () => {
-              const result = await api<{ token: string }>("session", "", {
-                password: pw,
-                setup,
-              });
-              auth(result.token);
-              init(false);
-              load(await api<Data>("config", result.token));
-            });
-          }}
-        >
-          {setup !== undefined && (
-            <>
-              <h3>
-                {setup ? "Proteggi le impostazioni" : "Accesso amministratore"}
-              </h3>
-              <p>
-                {setup
-                  ? "Al primo accesso crea una password dedicata di almeno 12 caratteri. Chi la possiede può gestire destinatari e invii. "
-                  : ""}
-                Usa solo HTTPS o una rete privata protetta.
-              </p>
-              <label>
-                Password amministratore
-                <input
-                  name="pw"
-                  required
-                  minLength={setup ? 12 : 1}
-                  maxLength={256}
-                  type="password"
-                  autoComplete={setup ? "new-password" : "current-password"}
-                />
-              </label>
-              {setup && (
-                <label>
-                  Conferma password
-                  <input
-                    name="confirm"
-                    required
-                    type="password"
-                    autoComplete="new-password"
-                  />
-                </label>
-              )}
-              <button className="nc-action" disabled={busy}>
-                {setup ? "Crea accesso" : "Accedi"}
-              </button>
-            </>
-          )}
-          {message && <strong role="alert">{message}</strong>}
-        </form>
+      <Modal
+        title="Centro notifiche"
+        close={exit}
+        eyebrow="Supervisione locale"
+      >
+        <div className="nc nc-scroll" role="status">
+          {message || "Caricamento delle impostazioni…"}
+        </div>
       </Modal>
     );
   const c = cfg,
@@ -674,7 +621,7 @@ function Panel({ close }: { close: () => void }) {
                   )
                 )
                   void run(async () => {
-                    await api("test", token, { revision: d.revision });
+                    await api("test", { revision: d.revision });
                     tell("Prova in coda. Verifica l’esito nel registro.");
                     go(0);
                   });
@@ -726,7 +673,6 @@ function Panel({ close }: { close: () => void }) {
               load(
                 await api<Data>(
                   "config",
-                  token,
                   {
                     config: c,
                     revision: d.revision,

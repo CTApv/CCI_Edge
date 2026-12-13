@@ -118,18 +118,26 @@ class TestNotifications(unittest.TestCase):
         self.assertEqual(str(period_bounds("monthly", NOW, 8)[0]), "2026-11-01")
         self.assertEqual(str(period_bounds("weekly", NOW, 8)[0]), "2026-11-23")
 
-    def test_config_and_auth(self):
-        with patch.object(routes, "override", None), patch.object(routes, "sessions", {}), patch.object(routes, "attempts", []):
-            self.assertTrue(routes.access()["setup"])
-            token = routes.login({"setup": True, "password": "example-testing"})["token"]
-            self.assertFalse(routes.access()["setup"])
-            req = NS(headers={"authorization": "Bearer " + token})
-            self.assertEqual(routes.authorized(req), token)
-            routes.logout(token)
-            with self.assertRaises(HTTPException):
-                routes.authorized(req)
-            with self.assertRaises(HTTPException):
-                routes.login({"password": "wrong"})
+    def test_direct_access_with_legacy_owner(self):
+        with get_connection() as db:
+            db.execute("UPDATE nc_settings SET owner='legacy:hash'")
+        initialize()
+        with patch.object(routes.device_service, "list_devices", return_value=[]):
+            public = routes.configuration()
+            self.assertTrue(public["has_password"])
+            self.assertNotIn("legacy:hash", str(public))
+            self.assertNotIn("test-secret", str(public))
+            public["config"]["delay_s"] = 90
+            updated = routes.update(public)
+            self.assertTrue(updated["has_password"])
+            self.assertEqual(updated["revision"], 2)
+        self.assertEqual({route.path for route in routes.router.routes},
+                         {"/api/notifications/" + path for path in ("config", "status", "test")})
+        with self.assertRaises(HTTPException) as exc:
+            routes.check(NS(headers={"sec-fetch-site": "cross-site"}), NS(headers={}))
+        self.assertEqual(exc.exception.status_code, 403)
+
+    def test_saved_secret_and_test_limit(self):
         row = self.rows("nc_settings")[0]
         self.assertNotIn("test-secret", str(dict(row)))
         with self.assertRaises(ValueError):

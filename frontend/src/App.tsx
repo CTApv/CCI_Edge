@@ -1,6 +1,6 @@
 import { Notifications } from "./components/Notifications";
 import { CciBadge, CciSettings, CciSummary } from "./components/Cci";
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import {
   clearFleetControlSetpoint,
@@ -214,45 +214,6 @@ type HsmBridgeSettingsDraft = {
 
 type OperatorComSettingsSectionKey = "slave" | "bridge";
 
-type SolarAmbientPalette = {
-  minute: number;
-  skyTop: string;
-  skyMid: string;
-  skyBottom: string;
-  horizonGlow: string;
-};
-
-type SolarAmbientFrame = {
-  skyTop: string;
-  skyMid: string;
-  skyBottom: string;
-  horizonGlow: string;
-  sunX: number;
-  sunY: number;
-  sunOpacity: number;
-  sunScale: number;
-  sunTint: string;
-};
-
-type SolarTimeSyncState = {
-  offsetMs: number;
-  source: "internet" | "pc";
-};
-
-type RomeDateTimeParts = {
-  year: number;
-  month: number;
-  day: number;
-  hour: number;
-  minute: number;
-  second: number;
-};
-
-type SolarDayTimes = {
-  sunriseMinute: number;
-  sunsetMinute: number;
-};
-
 type ReferenceDeviceContext = {
   device: Device;
   overview: DeviceOverview;
@@ -264,13 +225,6 @@ const metricFormatter = new Intl.NumberFormat("it-IT", {
   maximumFractionDigits: 1,
 });
 const DASHBOARD_MODE_STORAGE_KEY = "pv-edge-manager.dashboard-mode";
-const SOLAR_BACKGROUND_STORAGE_KEY = "pv-edge-manager.solar-background-enabled";
-const SOLAR_BACKGROUND_UPDATE_MS = 60_000;
-const SOLAR_TIME_RESYNC_MS = 30 * 60_000;
-const SOLAR_TIME_FETCH_TIMEOUT_MS = 2500;
-const SOLAR_TIME_ZONE = "Europe/Rome";
-const ITALY_AVERAGE_LATITUDE = 42.8;
-const ITALY_AVERAGE_LONGITUDE = 12.5;
 const DASHBOARD_LIVE_REFRESH_MS = 2500;
 const DASHBOARD_OVERVIEW_FALLBACK_REFRESH_MS = 5000;
 const FLEET_CONTROL_FAST_REFRESH_MS = 1500;
@@ -302,371 +256,6 @@ const OPERATOR_PLANT_CHART_EMPTY_STATE: Record<string, string> = {
   emptyMessage:
     "La dashboard operatore mostrera totale e singoli inverter non appena il backend avra campioni reali di potenza.",
 };
-
-const SOLAR_TIME_ENDPOINTS = [
-  "https://worldtimeapi.org/api/timezone/Europe/Rome",
-  "https://timeapi.io/api/time/current/zone?timeZone=Europe/Rome",
-];
-
-function clampNumber(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
-}
-
-function smoothStep(value: number): number {
-  const clampedValue = clampNumber(value, 0, 1);
-  return clampedValue * clampedValue * (3 - 2 * clampedValue);
-}
-
-function mixNumber(start: number, end: number, ratio: number): number {
-  return Math.round(start + (end - start) * ratio);
-}
-
-function hexToRgb(hexColor: string): [number, number, number] {
-  const normalized = hexColor.replace("#", "");
-  const parsed = Number.parseInt(normalized, 16);
-  return [(parsed >> 16) & 255, (parsed >> 8) & 255, parsed & 255];
-}
-
-function mixHexColor(start: string, end: string, ratio: number): string {
-  const startRgb = hexToRgb(start);
-  const endRgb = hexToRgb(end);
-  return `rgb(${mixNumber(startRgb[0], endRgb[0], ratio)}, ${mixNumber(
-    startRgb[1],
-    endRgb[1],
-    ratio,
-  )}, ${mixNumber(startRgb[2], endRgb[2], ratio)})`;
-}
-
-const romeDateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: SOLAR_TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-});
-
-function getRomeDateTimeParts(date: Date): RomeDateTimeParts {
-  const parts = romeDateTimeFormatter.formatToParts(date).reduce<Record<string, string>>(
-    (current, part) => {
-      if (part.type !== "literal") {
-        current[part.type] = part.value;
-      }
-      return current;
-    },
-    {},
-  );
-
-  return {
-    year: Number(parts.year),
-    month: Number(parts.month),
-    day: Number(parts.day),
-    hour: Number(parts.hour),
-    minute: Number(parts.minute),
-    second: Number(parts.second),
-  };
-}
-
-function getDayOfYear({ year, month, day }: RomeDateTimeParts): number {
-  const startOfYear = Date.UTC(year, 0, 0);
-  const targetDate = Date.UTC(year, month - 1, day);
-  return Math.floor((targetDate - startOfYear) / 86_400_000);
-}
-
-function getTimeZoneOffsetMinutes(date: Date): number {
-  const parts = getRomeDateTimeParts(date);
-  const localAsUtc = Date.UTC(
-    parts.year,
-    parts.month - 1,
-    parts.day,
-    parts.hour,
-    parts.minute,
-    parts.second,
-  );
-  return Math.round((localAsUtc - date.getTime()) / 60_000);
-}
-
-function calculateAverageItalianSolarTimes(date: Date): SolarDayTimes {
-  const romeParts = getRomeDateTimeParts(date);
-  const dayOfYear = getDayOfYear(romeParts);
-  const gamma = (2 * Math.PI * (dayOfYear - 1)) / 365;
-  const equationOfTime =
-    229.18 *
-    (0.000075 +
-      0.001868 * Math.cos(gamma) -
-      0.032077 * Math.sin(gamma) -
-      0.014615 * Math.cos(2 * gamma) -
-      0.040849 * Math.sin(2 * gamma));
-  const solarDeclination =
-    0.006918 -
-    0.399912 * Math.cos(gamma) +
-    0.070257 * Math.sin(gamma) -
-    0.006758 * Math.cos(2 * gamma) +
-    0.000907 * Math.sin(2 * gamma) -
-    0.002697 * Math.cos(3 * gamma) +
-    0.00148 * Math.sin(3 * gamma);
-  const latitudeRadians = (ITALY_AVERAGE_LATITUDE * Math.PI) / 180;
-  const solarZenithRadians = (90.833 * Math.PI) / 180;
-  const hourAngleInput =
-    Math.cos(solarZenithRadians) / (Math.cos(latitudeRadians) * Math.cos(solarDeclination)) -
-    Math.tan(latitudeRadians) * Math.tan(solarDeclination);
-  const hourAngleDegrees =
-    (Math.acos(clampNumber(hourAngleInput, -1, 1)) * 180) / Math.PI;
-  const timeZoneOffsetMinutes = getTimeZoneOffsetMinutes(date);
-  const sunriseUtc =
-    720 - 4 * (ITALY_AVERAGE_LONGITUDE + hourAngleDegrees) - equationOfTime;
-  const sunsetUtc =
-    720 - 4 * (ITALY_AVERAGE_LONGITUDE - hourAngleDegrees) - equationOfTime;
-
-  return {
-    sunriseMinute: clampNumber(Math.round(sunriseUtc + timeZoneOffsetMinutes), 0, 1440),
-    sunsetMinute: clampNumber(Math.round(sunsetUtc + timeZoneOffsetMinutes), 0, 1440),
-  };
-}
-
-function normalizeSolarAmbientPalette(palette: SolarAmbientPalette[]): SolarAmbientPalette[] {
-  return palette
-    .map((item) => ({
-      ...item,
-      minute: Math.round(clampNumber(item.minute, 0, 1440)),
-    }))
-    .sort((first, second) => first.minute - second.minute)
-    .reduce<SolarAmbientPalette[]>((items, item) => {
-      const previous = items[items.length - 1];
-      if (previous && previous.minute === item.minute) {
-        items[items.length - 1] = item;
-        return items;
-      }
-      items.push(item);
-      return items;
-    }, []);
-}
-
-function buildSolarAmbientPalette({
-  sunriseMinute,
-  sunsetMinute,
-}: SolarDayTimes): SolarAmbientPalette[] {
-  const solarNoonMinute = (sunriseMinute + sunsetMinute) / 2;
-  return normalizeSolarAmbientPalette([
-    {
-      minute: 0,
-      skyTop: "#06111d",
-      skyMid: "#071525",
-      skyBottom: "#08101b",
-      horizonGlow: "rgba(82, 116, 176, 0.1)",
-    },
-    {
-      minute: sunriseMinute - 55,
-      skyTop: "#0a1a2b",
-      skyMid: "#12304a",
-      skyBottom: "#3f4565",
-      horizonGlow: "rgba(255, 173, 105, 0.14)",
-    },
-    {
-      minute: sunriseMinute,
-      skyTop: "#12304a",
-      skyMid: "#1e5f83",
-      skyBottom: "#f0a86d",
-      horizonGlow: "rgba(255, 173, 105, 0.26)",
-    },
-    {
-      minute: sunriseMinute + 150,
-      skyTop: "#3c83b5",
-      skyMid: "#6ab5d6",
-      skyBottom: "#d7f0ff",
-      horizonGlow: "rgba(255, 236, 176, 0.2)",
-    },
-    {
-      minute: solarNoonMinute,
-      skyTop: "#4d93c6",
-      skyMid: "#82c4e1",
-      skyBottom: "#eff9ff",
-      horizonGlow: "rgba(255, 245, 198, 0.22)",
-    },
-    {
-      minute: sunsetMinute - 210,
-      skyTop: "#2f6f9f",
-      skyMid: "#6aa6c7",
-      skyBottom: "#f2c281",
-      horizonGlow: "rgba(255, 190, 112, 0.24)",
-    },
-    {
-      minute: sunsetMinute,
-      skyTop: "#101f35",
-      skyMid: "#304878",
-      skyBottom: "#e97862",
-      horizonGlow: "rgba(255, 122, 97, 0.24)",
-    },
-    {
-      minute: sunsetMinute + 60,
-      skyTop: "#071421",
-      skyMid: "#101f35",
-      skyBottom: "#121522",
-      horizonGlow: "rgba(255, 122, 97, 0.1)",
-    },
-    {
-      minute: 1440,
-      skyTop: "#06111d",
-      skyMid: "#071525",
-      skyBottom: "#08101b",
-      horizonGlow: "rgba(82, 116, 176, 0.1)",
-    },
-  ]);
-}
-
-async function fetchJsonWithTimeout(url: string, timeoutMs: number): Promise<unknown> {
-  const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => {
-    controller.abort();
-  }, timeoutMs);
-
-  try {
-    const response = await fetch(url, {
-      cache: "no-store",
-      signal: controller.signal,
-    });
-    if (!response.ok) {
-      throw new Error(`Time endpoint ${response.status}`);
-    }
-    return await response.json();
-  } finally {
-    window.clearTimeout(timeoutId);
-  }
-}
-
-function parseInternetTimePayload(payload: unknown): Date | null {
-  if (payload === null || typeof payload !== "object") {
-    return null;
-  }
-  const data = payload as Record<string, unknown>;
-  const payloadTimeZone = typeof data.timeZone === "string" ? data.timeZone : null;
-  const candidates = [
-    data.datetime,
-    data.utc_datetime,
-    data.dateTime,
-    data.currentDateTime,
-    data.currentLocalTime,
-  ];
-
-  for (const candidate of candidates) {
-    if (typeof candidate !== "string" || candidate.trim() === "") {
-      continue;
-    }
-    if (
-      payloadTimeZone === SOLAR_TIME_ZONE &&
-      !/[zZ]|[+-]\d{2}:?\d{2}$/.test(candidate.trim())
-    ) {
-      const romeLocalDate = parseRomeLocalDateTime(candidate);
-      if (romeLocalDate !== null) {
-        return romeLocalDate;
-      }
-    }
-    const parsedDate = new Date(candidate);
-    if (!Number.isNaN(parsedDate.getTime())) {
-      return parsedDate;
-    }
-  }
-
-  return null;
-}
-
-function parseRomeLocalDateTime(value: string): Date | null {
-  const match =
-    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?/.exec(
-      value.trim(),
-    );
-  if (!match) {
-    return null;
-  }
-
-  const [, rawYear, rawMonth, rawDay, rawHour, rawMinute, rawSecond] = match;
-  const utcGuess = Date.UTC(
-    Number(rawYear),
-    Number(rawMonth) - 1,
-    Number(rawDay),
-    Number(rawHour),
-    Number(rawMinute),
-    rawSecond ? Number(rawSecond) : 0,
-  );
-  const offsetMinutes = getTimeZoneOffsetMinutes(new Date(utcGuess));
-  const parsedDate = new Date(utcGuess - offsetMinutes * 60_000);
-  return Number.isNaN(parsedDate.getTime()) ? null : parsedDate;
-}
-
-async function resolveSolarTimeSync(): Promise<SolarTimeSyncState> {
-  if (typeof window === "undefined" || typeof fetch === "undefined") {
-    return { offsetMs: 0, source: "pc" };
-  }
-
-  for (const endpoint of SOLAR_TIME_ENDPOINTS) {
-    try {
-      const payload = await fetchJsonWithTimeout(endpoint, SOLAR_TIME_FETCH_TIMEOUT_MS);
-      const internetDate = parseInternetTimePayload(payload);
-      if (internetDate !== null) {
-        return {
-          offsetMs: internetDate.getTime() - Date.now(),
-          source: "internet",
-        };
-      }
-    } catch {
-      // Se il device non ha internet, lo sfondo resta sincronizzato all'orologio locale.
-    }
-  }
-
-  return { offsetMs: 0, source: "pc" };
-}
-
-function getSolarAmbientFrame(date = new Date()): SolarAmbientFrame {
-  const romeParts = getRomeDateTimeParts(date);
-  const minutes = romeParts.hour * 60 + romeParts.minute + romeParts.second / 60;
-  const solarTimes = calculateAverageItalianSolarTimes(date);
-  const solarAmbientPalette = buildSolarAmbientPalette(solarTimes);
-  const nextIndex = solarAmbientPalette.findIndex((item) => item.minute >= minutes);
-  const currentIndex = Math.max(0, nextIndex - 1);
-  const current = solarAmbientPalette[currentIndex] ?? solarAmbientPalette[0]!;
-  const next =
-    solarAmbientPalette[nextIndex] ?? solarAmbientPalette[solarAmbientPalette.length - 1]!;
-  const span = Math.max(1, next.minute - current.minute);
-  const ratio = smoothStep((minutes - current.minute) / span);
-  const sunWindowStart = solarTimes.sunriseMinute - 45;
-  const sunWindowEnd = solarTimes.sunsetMinute + 45;
-  const sunProgress = clampNumber(
-    (minutes - sunWindowStart) / (sunWindowEnd - sunWindowStart),
-    0,
-    1,
-  );
-  const daylightArc = Math.sin(sunProgress * Math.PI);
-  const sunVisible =
-    minutes >= sunWindowStart && minutes <= sunWindowEnd ? smoothStep(daylightArc) : 0;
-
-  return {
-    skyTop: mixHexColor(current.skyTop, next.skyTop, ratio),
-    skyMid: mixHexColor(current.skyMid, next.skyMid, ratio),
-    skyBottom: mixHexColor(current.skyBottom, next.skyBottom, ratio),
-    horizonGlow: ratio < 0.5 ? current.horizonGlow : next.horizonGlow,
-    sunX: 4 + sunProgress * 92,
-    sunY: 86 - daylightArc * 66,
-    sunOpacity: sunVisible > 0 ? 0.16 + sunVisible * 0.54 : 0,
-    sunScale: 0.96 + daylightArc * 0.18,
-    sunTint:
-      minutes < 540 || minutes > 1020
-        ? "rgba(255, 187, 116, 0.92)"
-        : "rgba(255, 245, 204, 0.86)",
-  };
-}
-
-function readStoredSolarBackgroundEnabled(): boolean {
-  if (typeof window === "undefined") {
-    return false;
-  }
-  try {
-    return window.localStorage.getItem(SOLAR_BACKGROUND_STORAGE_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
 
 function resolvePowerHistoryPreset(presetId: PowerHistoryRangePresetId) {
   return (
@@ -1312,24 +901,12 @@ function DashboardGridIcon() {
   );
 }
 
-function SolarBackgroundIcon() {
+function NotificationBellIcon() {
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4 17.5h16" opacity="0.5" />
-      <path d="M7 17.5a5 5 0 0 1 10 0" />
-      <path d="M12 4v2.5" />
-      <path d="M5.8 7.1l1.8 1.8" />
-      <path d="M18.2 7.1l-1.8 1.8" />
-      <path d="M3.8 12.8h2.5" opacity="0.65" />
-      <path d="M17.7 12.8h2.5" opacity="0.65" />
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z" />
+      <path d="M10 21a2.5 2.5 0 0 0 4 0" />
     </svg>
   );
 }
@@ -1445,81 +1022,6 @@ function DashboardModeSwitch({
       >
         Pro
       </button>
-    </div>
-  );
-}
-
-function SolarAmbientBackground({ enabled }: { enabled: boolean }) {
-  const [frame, setFrame] = useState(() => getSolarAmbientFrame());
-  const [timeSync, setTimeSync] = useState<SolarTimeSyncState>({
-    offsetMs: 0,
-    source: "pc",
-  });
-
-  useEffect(() => {
-    if (!enabled || typeof window === "undefined") {
-      return;
-    }
-
-    let cancelled = false;
-    async function syncInternetTime() {
-      const nextTimeSync = await resolveSolarTimeSync();
-      if (!cancelled) {
-        setTimeSync(nextTimeSync);
-      }
-    }
-
-    void syncInternetTime();
-    const intervalId = window.setInterval(() => {
-      void syncInternetTime();
-    }, SOLAR_TIME_RESYNC_MS);
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(intervalId);
-    };
-  }, [enabled]);
-
-  useEffect(() => {
-    if (!enabled || typeof window === "undefined") {
-      return;
-    }
-
-    function updateFrame() {
-      setFrame(getSolarAmbientFrame(new Date(Date.now() + timeSync.offsetMs)));
-    }
-
-    updateFrame();
-    const intervalId = window.setInterval(() => {
-      updateFrame();
-    }, SOLAR_BACKGROUND_UPDATE_MS);
-
-    return () => {
-      window.clearInterval(intervalId);
-    };
-  }, [enabled, timeSync.offsetMs]);
-
-  if (!enabled) {
-    return null;
-  }
-
-  const style = {
-    "--solar-sky-top": frame.skyTop,
-    "--solar-sky-mid": frame.skyMid,
-    "--solar-sky-bottom": frame.skyBottom,
-    "--solar-horizon-glow": frame.horizonGlow,
-    "--solar-sun-x": `${frame.sunX}%`,
-    "--solar-sun-y": `${frame.sunY}%`,
-    "--solar-sun-opacity": String(frame.sunOpacity),
-    "--solar-sun-scale": String(frame.sunScale),
-    "--solar-sun-tint": frame.sunTint,
-  } as CSSProperties;
-
-  return (
-    <div className="solar-ambient-background" style={style} aria-hidden="true">
-      <div className="solar-ambient-background__sun" />
-      <div className="solar-ambient-background__horizon" />
-      <div className="solar-ambient-background__overlay" />
     </div>
   );
 }
@@ -3372,13 +2874,7 @@ function OperatorComSettingsSection({
   );
 }
 
-function OperatorDashboardSettingsCard({
-  enabled,
-  onToggle,
-}: {
-  enabled: boolean;
-  onToggle: (enabled: boolean) => void;
-}) {
+function MonitoringSettingsCard() {
   const section = SETTINGS_SECTION_CONTENT.dashboard;
 
   return (
@@ -3390,17 +2886,13 @@ function OperatorDashboardSettingsCard({
       <div className="operator-settings-card__header">
         <span className="operator-settings-card__eyebrow">{section.eyebrow}</span>
         <span className="operator-settings-card__icon operator-settings-card__icon--dashboard">
-          <SolarBackgroundIcon />
+          <NotificationBellIcon />
         </span>
       </div>
       <strong>{section.title}</strong>
       <p className="operator-settings-card__description">{section.description}</p>
       <CciSettings />
       <Notifications />
-      <label className="cci-solar">
-        <input type="checkbox" checked={enabled} onChange={() => onToggle(!enabled)} />
-        Sfondo solare
-      </label>
       <SettingsCardHint section="dashboard" />
     </article>
   );
@@ -3423,7 +2915,6 @@ function OperatorSettingsPage({
   hsmBridgeSettingsMessage,
   serialPorts,
   deleteAllDevicesBusy,
-  solarBackgroundEnabled,
   onOpenProvisioning,
   onOpenComSettings,
   onOpenLanSettings,
@@ -3433,7 +2924,6 @@ function OperatorSettingsPage({
   onOpenPro,
   onOpenPlant,
   onDeleteAllDevices,
-  onSolarBackgroundToggle,
   onSlaveSettingsChange,
   onApplySlaveSettings,
   onResetSlaveSettings,
@@ -3457,7 +2947,6 @@ function OperatorSettingsPage({
   hsmBridgeSettingsMessage: string | null;
   serialPorts: SerialPortInfo[];
   deleteAllDevicesBusy: boolean;
-  solarBackgroundEnabled: boolean;
   onOpenProvisioning: () => void;
   onOpenComSettings: (section: OperatorComSettingsSectionKey) => void;
   onOpenLanSettings: () => void;
@@ -3467,7 +2956,6 @@ function OperatorSettingsPage({
   onOpenPro: () => void;
   onOpenPlant: () => void;
   onDeleteAllDevices: () => void;
-  onSolarBackgroundToggle: (enabled: boolean) => void;
   onSlaveSettingsChange: (
     key: keyof ModbusSlaveSettingsDraft,
     value: string | boolean,
@@ -3647,10 +3135,7 @@ function OperatorSettingsPage({
           </p>
           <SettingsCardHint section="history" />
         </button>
-        <OperatorDashboardSettingsCard
-          enabled={solarBackgroundEnabled}
-          onToggle={onSolarBackgroundToggle}
-        />
+        <MonitoringSettingsCard />
       </div>
 
       <article className="operator-settings-danger">
@@ -6026,9 +5511,6 @@ export default function App() {
   );
   const [footerTime, setFooterTime] = useState(() => new Date());
   const [dashboardMode, setDashboardMode] = useState<DashboardMode>("operator");
-  const [solarBackgroundEnabled, setSolarBackgroundEnabled] = useState(
-    readStoredSolarBackgroundEnabled,
-  );
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [devices, setDevices] = useState<Device[]>([]);
   const [fleetControl, setFleetControl] = useState<FleetControlStatus | null>(null);
@@ -6115,17 +5597,6 @@ export default function App() {
   const overviewPollingCycleRef = useRef<string | null>(null);
   const overviewDeviceSignatureRef = useRef("");
   const networkPendingResolutionRef = useRef<"confirm" | "rollback" | null>(null);
-
-  const handleSolarBackgroundToggle = useCallback((enabled: boolean) => {
-    setSolarBackgroundEnabled(enabled);
-    if (typeof window !== "undefined") {
-      try {
-        window.localStorage.setItem(SOLAR_BACKGROUND_STORAGE_KEY, enabled ? "true" : "false");
-      } catch {
-        // Non blocca la UI se il browser impedisce la persistenza locale.
-      }
-    }
-  }, []);
 
   function openManualAddDevice() {
     setAddDevicePrefill(null);
@@ -7642,15 +7113,12 @@ export default function App() {
 
   return (
     <CciSummary.Provider value={summary}>
-      <SolarAmbientBackground enabled={solarBackgroundEnabled} />
       <div className="app-shell">
       <div
         className={`control-room ${dashboardMode === "lite" ? "control-room--lite" : ""} ${
           isOperatorMode ? "control-room--operator" : ""
         } ${
           isOperatorMode ? "control-room--operator-dark" : ""
-        } ${
-          solarBackgroundEnabled ? "control-room--solar-ambient" : ""
         } ${
           showDesktopLiteSidebarToggle ? "control-room--lite-toggle-ready" : ""
         } ${
@@ -8077,14 +7545,12 @@ export default function App() {
                         hsmBridgeSettingsMessage={hsmBridgeSettingsMessage}
                         serialPorts={serialPorts}
                         deleteAllDevicesBusy={deleteAllDevicesBusy}
-                        solarBackgroundEnabled={solarBackgroundEnabled}
                         onSlaveSettingsChange={handleSlaveSettingsDraftChange}
                         onApplySlaveSettings={() => void handleApplySlaveSettings()}
                         onResetSlaveSettings={resetSlaveSettingsDraft}
                         onHsmBridgeSettingsChange={handleHsmBridgeSettingsDraftChange}
                         onApplyHsmBridgeSettings={() => void handleApplyHsmBridgeSettings()}
                         onResetHsmBridgeSettings={resetHsmBridgeSettingsDraft}
-                        onSolarBackgroundToggle={handleSolarBackgroundToggle}
                         onOpenProvisioning={() => {
                           setIsOperatorProvisioningOpen(true);
                         }}

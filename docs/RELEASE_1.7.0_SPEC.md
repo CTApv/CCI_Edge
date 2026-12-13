@@ -6,6 +6,6 @@ Monitorare un CCI per Edge tramite Modbus TCP in sola lettura. Il servizio parte
 
 La sorgente è Mappatura CCI Modbus.xlsx, Sheet1. Il profilo CCI-1 è una revisione interna. La validazione richiede riscontro sul posto di misure, segno, ingressi e setpoint. Le differenze di potenza sono indicative e non generano azioni. Nessuna distribuzione automatica.
 
-## Milestone 2 · v1.7.0-alpha.4
+## Milestone 2 · v1.7.0-alpha.5
 
 Notification Center per CCI, inverter, impianto e sistema. Gestire transizioni, aggregazione, assenza fisiologica di produzione, SMTP, destinatari, preferenze, storico invii e report periodici. Riutilizzare qualità e identificativi della prima fase. Una perdita di comunicazione lascia indeterminato il rientro. Preparare immagini finali e distribuzione solo al termine della seconda fase.
