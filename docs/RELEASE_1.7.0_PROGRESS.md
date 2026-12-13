@@ -1,4 +1,4 @@
-# Milestone CCI · v1.7.0-alpha.3 · 13 dicembre 2026
+# Milestone CCI · v1.7.0-alpha.4 · 13 dicembre 2026
 
 Implementazione integrata su v1.6.18. Collaudo parziale in lettura su impianti. Nessun aggiornamento in produzione o scrittura Modbus. La versione di sviluppo è impostata nell'esempio backend e nel collaudo locale tramite PV_EDGE_MANAGER_VERSION. Restano invariati i metadati delle immagini esistenti.
 
@@ -42,7 +42,7 @@ Prove locali con simulatore e Chrome da 320 a 1920 px. Verificati stato online c
 
 ## Milestone 2 · Centro notifiche locale
 
-Implementazione in sviluppo, disattivata per impostazione iniziale. Vedere [configurazione e limiti](NOTIFICATION_CENTER.md). Il contratto Control Room rimane invariato.
+Prerelease alpha.4 per collaudo, disattivata per impostazione iniziale. Vedere [configurazione e limiti](NOTIFICATION_CENTER.md). Il contratto Control Room rimane invariato.
 
 ## Checklist prima del rilascio stabile
 
