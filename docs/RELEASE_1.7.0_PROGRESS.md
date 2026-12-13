@@ -1,6 +1,6 @@
 # Milestone CCI · v1.7.0-alpha.1 · 13 dicembre 2026
 
-Implementazione integrata su v1.6.18. Collaudo parziale in lettura su impianti. Nessuna immagine pubblicata, installazione, modifica di configurazione remota o scrittura Modbus. La versione di sviluppo è impostata nell'esempio backend e nel collaudo locale tramite PV_EDGE_MANAGER_VERSION. Restano invariati i metadati delle immagini esistenti.
+Implementazione integrata su v1.6.18. Collaudo parziale in lettura su impianti. Nessun aggiornamento in produzione o scrittura Modbus. La versione di sviluppo è impostata nell'esempio backend e nel collaudo locale tramite PV_EDGE_MANAGER_VERSION. Restano invariati i metadati delle immagini esistenti.
 
 ## Profilo e architettura
 
@@ -17,12 +17,18 @@ Tre CCI con risposte FC04 e FC02, porta 502 e Unit ID 1. Ordine CDAB confermato 
 
 ## Verifiche
 
-- Backend con ambiente virtuale del repository e pymodbus 3.12.1. 222 test superati e compileall riuscito. Sei test CCI in backend/tests/test_cci_monitor.py con server TCP simulato, fixture CDAB, ordini alternativi, dati invalidi, timeout, recupero, persistenza e riavvio.
-- Build npm riuscita. Vite segnala un bundle JS di 548 kB prima della compressione. Compose production e pilot-ghcr validati con config --quiet.
+- Backend con ambiente virtuale del repository e pymodbus 3.12.1. 559 test superati e compileall riuscito. Sei test CCI in backend/tests/test_cci_monitor.py con server TCP simulato, fixture CDAB, ordini alternativi, dati invalidi, timeout, recupero, persistenza e riavvio.
+- Build npm riuscita. Controlli SINVERT di presentazione, routing, RA1 e profili superati. Compose production, pilot-ghcr e test SINVERT validati con config --quiet.
 - Chrome con backend temporaneo, slave Guardian attivo in loopback e simulatore CCI. Confronto visivo Operatore prima/dopo a 1440×940, corretta sovrapposizione del badge. Configurazione, test, salvataggio, anomalia simulata e apertura dei quattro grafici in Pro, Lite e Operatore. Dialogo a 390×844 senza overflow orizzontale. Database senza inverter reali.
 - Prova locale di 100 cicli, 200 richieste, circa 1,4 ms CPU per ciclo incluso simulatore. 10.081 inserimenti di test, 10.080 mantenuti, circa 41 MB. Questi dati non misurano il carico ARM.
 
-## Checklist prima del rilascio
+## Collaudo ARM64
+
+Su un gateway in servizio, dopo il backup verificato di entrambi i database, il backend candidato è stato eseguito in un contenitore temporaneo con dati separati. Il CCI reale ha chiuso la connessione prima della risposta FC04 in nove cicli a intervalli di 15 s. Dopo 30 s lo stato è passato da stale a offline con qualità missing, nessuna misura sintetica e storico disponibile. Il polling di produzione e il collegamento inverso sono rimasti attivi, con cinque inverter online ai controlli. I contenitori temporanei sono stati rimossi.
+
+Con un simulatore in un secondo contenitore senza rete esterna, la sequenza online, stale, offline e online è stata registrata correttamente. L'anomalia è rimasta attiva fino alla lettura valida di rientro. Il collaudo continuativo del CCI reale rimane aperto.
+
+## Checklist prima del rilascio stabile
 
 - [ ] Confermare abilitazione server, porta e Unit ID. Confrontare in sola lettura watchdog, frequenza, segno, potenze e setpoint con HMI. Riscontrare d1, d2, d4, d7 e regolazioni per scegliere offset.
 - [ ] In finestra concordata, controllare servizi, backup consistente di configurazione e storico, rollback disponibile. Installare solo sul dispositivo di prova autorizzato. Verificare ripristino e disabilitazione iniziale.
