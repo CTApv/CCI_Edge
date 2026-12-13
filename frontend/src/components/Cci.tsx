@@ -111,7 +111,8 @@ function Icon({ name }: { name: SymbolName }) {
   );
 }
 
-function Modal({
+export function Modal({
+  eyebrow,
   title,
   close,
   children,
@@ -121,6 +122,7 @@ function Modal({
   title: string;
   close: () => void;
   children: ReactNode;
+  eyebrow?: string;
   tools?: ReactNode;
   summary?: ReactNode;
 }) {
@@ -143,7 +145,7 @@ function Modal({
             <Icon name={tools ? "pulse" : "adjust"} />
           </i>
           <div>
-            <small>{tools ? "Supervisione CCI" : "Configurazione"}</small>
+            <small>{eyebrow ?? (tools ? "Supervisione CCI" : "Configurazione")}</small>
             <h2>{title}</h2>
           </div>
         </div>

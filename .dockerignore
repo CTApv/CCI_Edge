@@ -29,3 +29,5 @@ release/
 frontend/scripts/
 sinvert_command_audit.jsonl
 sinvert_samples.jsonl*
+
+**/*.notification-key

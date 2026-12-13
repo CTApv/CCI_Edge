@@ -1,0 +1,20 @@
+# Centro notifiche · Milestone 2
+
+Aprire **Impostazioni → Monitoraggio e notifiche → Centro notifiche**. La funzione è locale. La Control Room continua a usare soltanto `cci_monitor` in `GET /api/system/health`. Nessun invio al primo avvio.
+
+## Messa in servizio
+
+1. Limitare l’accesso alla rete di amministrazione e usare HTTPS o un tunnel privato. Se non è impostato il segreto di ambiente `PV_EDGE_MANAGER_NOTIFICATION_ADMIN`, il primo utente che completa la registrazione sceglie la password locale. Eseguire questa operazione prima di dare accesso ad altri utenti. La variabile, se presente, ha priorità anche per il recupero dell’accesso. Non salvarla nel repository. La sessione dura 30 minuti.
+2. Scegliere le regole e il tempo minimo di persistenza. Attivare il monitoraggio lasciando spenti gli invii automatici. Controllare il registro. La pausa conserva gli episodi aperti. Al riavvio il tempo di conferma delle nuove anomalie riparte da zero.
+3. Per D2–D6 confermare il significato sul singolo impianto e abilitare la regola. Al cambio di endpoint, profilo, ordine o offset la conferma perde validità. Per lo scarto percentuale verificare sorgente e base di riferimento. Il confronto richiede R33 online entro 30 secondi e un limite attivo da slave Modbus. La data di modifica del limite può essere precedente a quella del campione. Nessun confronto tra potenza al PdC e somma inverter.
+4. Selezionare per il riposo solo gli inverter che normalmente perdono la comunicazione di notte. La fascia oraria è fissa, in ora italiana. Una produzione rilevata sopra 0,1 kW su un inverter online impedisce la sospensione. Un guasto reale durante la fascia potrebbe emergere alla sua fine. Il riconoscimento dei guasti dipende dalla diagnostica esposta dai profili inverter.
+5. Configurare il relay SMTP con STARTTLS o TLS implicito e fino a 20 indirizzi. Salvare. **Invia prova** richiede conferma ed effettua un invio reale a tutti i destinatari, anche con gli automatismi spenti. Un solo test al minuto. Verificare anche la ricezione. L’accettazione del relay non garantisce il recapito finale.
+6. Scegliere avvisi di apertura e rientro, report e ora di generazione. Attivare gli invii automatici. Il primo report riguarda il periodo che si chiude alla successiva scadenza. Giorno, settimana da lunedì e mese di calendario seguono Europe/Rome. Dopo una lunga interruzione viene generato solo l’ultimo periodo scaduto. I report contano le transizioni osservate e gli episodi aperti alla generazione.
+
+## Comportamento e manutenzione
+
+- Un processo backend per Edge. Il servizio legge le cache ogni 5 secondi. Transizioni più brevi possono sfuggire. Un dato sconosciuto sospende il giudizio. La rimozione della sorgente o della regola interrompe l’episodio senza inviare un rientro.
+- Il registro mostra gli ultimi 100 eventi. SQLite conserva gli ultimi 5.000 eventi più quelli ancora referenziati, fino a 2.000 invii pendenti e una finestra di 5.000 decisioni recenti oltre agli invii in corso o pendenti. Contatori giornalieri per circa 400 giorni.
+- Accorpamento di aperture e rientri per destinatario su 30 secondi, fino a 100 eventi per messaggio. Tre tentativi al massimo per errori temporanei, con attese di 60 e 300 secondi. Un’accettazione incerta rimane da verificare manualmente. Il salvataggio di modifiche annulla le consegne in attesa. Gli invii già avviati possono completarsi.
+- La password SMTP è cifrata con una chiave nel file `.notification-key` accanto al database. Proteggere volume e backup, inclusa la chiave. Chi dispone di entrambi può recuperare la password. La configurazione contiene indirizzi in chiaro. Non clonare un database attivo su un altro impianto. In caso di perdita della chiave reinserire la password. Per sospendere gli invii disattivare gli automatismi e salvare.
+- Verifiche prima della distribuzione stabile sul gateway di prova autorizzato: recapito con relay reale, compatibilità dei profili, permanenza della chiave dopo aggiornamento, consumo di risorse e coesistenza continuativa con i servizi di campo.

@@ -341,6 +341,9 @@ class PollingEngine:
 
     def get_runtime_snapshot(self) -> dict[str, str | int | float | bool | None]:
         self.ensure_running()
+        return self.peek_runtime_snapshot()
+
+    def peek_runtime_snapshot(self) -> dict[str, str | int | float | bool | None]:
         with self._lock:
             scheduled_device_ids = set(self._next_poll_at) | set(self._next_heartbeat_poll_at)
             current_time = monotonic()

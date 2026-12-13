@@ -40,9 +40,13 @@ Terza card CCI in modalità Operatore. Il verde indica la connessione attiva, la
 
 Prove locali con simulatore e Chrome da 320 a 1920 px. Verificati stato online con anomalia, perdita di connessione, rientro, IP iniziale e conservazione di un indirizzo personalizzato.
 
+## Milestone 2 · Centro notifiche locale
+
+Implementazione in sviluppo, disattivata per impostazione iniziale. Vedere [configurazione e limiti](NOTIFICATION_CENTER.md). Il contratto Control Room rimane invariato.
+
 ## Checklist prima del rilascio stabile
 
 - [ ] Confermare abilitazione server, porta e Unit ID. Confrontare in sola lettura watchdog, frequenza, segno, potenze e setpoint con HMI. Riscontrare d1, d2, d4, d7 e regolazioni per scegliere offset.
 - [ ] In finestra concordata, controllare servizi, backup consistente di configurazione e storico, rollback disponibile. Installare solo sul dispositivo di prova autorizzato. Verificare ripristino e disabilitazione iniziale.
 - [ ] Verificare accessi amministrativi, coesistenza continuativa con inverter, slave e HSM, latenza API, CPU, RAM e crescita disco su IOT2050. Osservare comandi esistenti senza inviarne. Riprodurre perdita e rientro solo in simulazione.
-- [ ] Prima della fase 2 confermare la semantica dei segnali OK con il fornitore. Usare edge_id più device_id (impronta di endpoint e profilo) e alarms[].id, source, active, since, cleared, description, quality. Un cambio di endpoint o decodifica cambia l'identità. Considerare i buchi di acquisizione nella durata. Non notificare automaticamente false transizioni o disallineamenti. Nessun servizio di notifica implementato.
+- [ ] Prima dell’attivazione in campo confermare la semantica dei segnali OK con il fornitore. Usare edge_id più device_id (impronta di endpoint e profilo) e alarms[].id, source, active, since, cleared, description, quality. Un cambio di endpoint o decodifica cambia l'identità. Considerare i buchi di acquisizione nella durata. Non notificare automaticamente false transizioni o disallineamenti.

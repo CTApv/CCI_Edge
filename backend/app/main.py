@@ -6,6 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes_sinvert_lab import router as sinvert_lab_router
 from app.api.routes_sinvert_ra1_lab import router as sinvert_ra1_lab_router
+from app.api.routes_notifications import router as notifications_router
+from app.services.notification_center import center
 from app.api.routes_cci import router as cci_router
 from app.services.cci_monitor import monitor
 from app.api.routes_catalog import router as catalog_router
@@ -37,6 +39,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     fleet_dispatch_service.start()
     polling_engine.start()
     monitor.start()
+    center.start()
     try:
         yield
     finally:
@@ -44,6 +47,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         from app.services.sinvert_ra1_lab_service import sinvert_ra1_lab_service
         sinvert_ra1_lab_service.stop_all()
         sinvert_native_service.stop_all()
+        center.stop()
         monitor.stop()
         polling_engine.stop()
         fleet_dispatch_service.stop()
@@ -66,6 +70,7 @@ app.add_middleware(
 app.include_router(sinvert_lab_router)
 app.include_router(sinvert_ra1_lab_router)
 app.include_router(cci_router)
+app.include_router(notifications_router)
 app.include_router(catalog_router)
 app.include_router(commands_router)
 app.include_router(fleet_control_router)

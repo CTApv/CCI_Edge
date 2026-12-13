@@ -51,3 +51,5 @@ Thumbs.db
 /release/
 sinvert_command_audit.jsonl
 sinvert_samples.jsonl*
+
+**/*.notification-key

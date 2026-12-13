@@ -1,0 +1,268 @@
+.nc,
+.nc-tabs {
+  font-size: 14px;
+  line-height: 1.45;
+  color: #e3effb;
+  overflow-wrap: anywhere;
+}
+.nc-login,
+.nc-scroll {
+  padding: 22px;
+  overflow: auto;
+  min-height: 0;
+}
+.nc-scroll {
+  flex: 1;
+}
+.nc section {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  margin: 10px 0;
+}
+.nc h3 {
+  margin: 8px 0;
+  font-size: 17px;
+}
+.nc p,
+.nc span {
+  color: var(--muted);
+  white-space: pre-line;
+  margin: 5px 0 12px;
+}
+.nc b {
+  color: #ebf7ff;
+}
+.nc button,
+.nc-tabs button {
+  font: inherit;
+  font-weight: 600;
+  background: #173248;
+  color: var(--blue);
+  border: none;
+  border-radius: 9px;
+  padding: 10px 15px;
+}
+.nc button.nc-action {
+  background: #74d7fa;
+  color: #082032;
+  flex: none;
+}
+.nc button:disabled,
+.nc-switch:has(:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+.nc button:hover:enabled,
+.nc-tabs button:hover {
+  filter: brightness(1.2);
+}
+.nc-tabs,
+.nc-top,
+.nc-bottom {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 22px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.nc-top,
+.nc-bottom {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.nc-top span,
+.nc-bottom span {
+  margin: 0;
+  flex: 1;
+  text-align: right;
+}
+.nc-bottom {
+  border-top: 1px solid var(--line);
+}
+.nc-bottom span {
+  text-align: left;
+}
+.nc-tabs {
+  overflow-x: auto;
+  gap: 4px;
+}
+.nc-tabs button {
+  white-space: nowrap;
+  background: transparent;
+  color: var(--muted);
+}
+.nc-tabs [aria-pressed="true"] {
+  background: #153952;
+  color: #85deff;
+}
+.nc label {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  margin: 9px 0;
+  min-width: 0;
+}
+.nc label.nc-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  min-height: 30px;
+}
+.nc input:not([type="checkbox"]),
+.nc textarea,
+.nc select {
+  width: 100%;
+  font: inherit;
+  color: #edfaff;
+  background: #081726;
+  border: 1px solid #39556d;
+  border-radius: 8px;
+  padding: 10px;
+  min-width: 0;
+}
+.nc input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  background: #405468;
+  border: 0;
+  border-radius: 20px;
+  padding: 3px;
+  cursor: pointer;
+}
+.nc input[type="checkbox"]:before {
+  display: block;
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: white;
+  border-radius: 50%;
+}
+.nc input:checked {
+  background: #168974;
+}
+.nc input:checked:before {
+  transform: translateX(14px);
+}
+.nc-grid,
+.nc-pairs,
+.nc-metrics,
+.nc-event {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.nc-pairs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.nc-pairs section {
+  margin: 0;
+}
+.nc-metrics b {
+  display: block;
+  font-size: 28px;
+}
+.nc .nc-event {
+  grid-template-columns: 1fr 2fr 1fr;
+  align-items: center;
+}
+.nc-event p {
+  margin: 0;
+  font-size: 13px;
+}
+.nc .nc-active {
+  display: flex;
+  justify-content: space-between;
+  border-left: 4px solid #efb75b;
+}
+.nc strong,
+.nc [data-state="activated"],
+.nc [data-state="uncertain"],
+.nc [data-state="failed"] {
+  color: #ffcb81;
+}
+.nc [data-state="cleared"],
+.nc [data-state="sent"] {
+  color: #6be1be;
+}
+.nc .nc-empty {
+  text-align: center;
+  padding: 44px 12px;
+}
+.nc-verify {
+  border-top: 1px solid var(--line);
+}
+.nc-verify label:nth-child(2) {
+  font-size: 12px;
+  color: var(--muted);
+  margin-left: 15px;
+}
+@media (max-width: 720px) {
+  .nc-login,
+  .nc-scroll,
+  .nc-top,
+  .nc-bottom,
+  .nc-tabs {
+    padding: 10px;
+  }
+  .nc-pairs,
+  .nc-grid,
+  .nc .nc-event {
+    grid-template-columns: 1fr;
+  }
+  .nc-metrics {
+    gap: 4px;
+  }
+  .nc section {
+    padding: 10px;
+  }
+  .nc-top,
+  .nc-bottom {
+    gap: 6px;
+  }
+  .nc-top span {
+    flex-basis: 100%;
+    text-align: left;
+  }
+  .nc-top label {
+    margin: 0;
+  }
+  .nc {
+    font-size: 13px;
+  }
+  .nc-metrics span {
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 721px) {
+  .nc-groups {
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+  }
+  .nc-groups section:first-child {
+    grid-row: 1/4;
+  }
+}
+@media (max-width: 550px) {
+  .nc-tabs {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 3px;
+    padding: 6px;
+  }
+  .nc-tabs button {
+    grid-column: span 2;
+    font-size: 12px;
+    padding: 7px 3px;
+  }
+  .nc-tabs button:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}

@@ -1,3 +1,4 @@
+import { Notifications } from "./components/Notifications";
 import { CciBadge, CciSettings, CciSummary } from "./components/Cci";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
@@ -3395,6 +3396,7 @@ function OperatorDashboardSettingsCard({
       <strong>{section.title}</strong>
       <p className="operator-settings-card__description">{section.description}</p>
       <CciSettings />
+      <Notifications />
       <label className="cci-solar">
         <input type="checkbox" checked={enabled} onChange={() => onToggle(!enabled)} />
         Sfondo solare
