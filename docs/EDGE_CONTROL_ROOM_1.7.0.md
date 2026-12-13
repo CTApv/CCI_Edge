@@ -1,10 +1,35 @@
 # PV Guardian Edge e Control Room · decisioni prima della Milestone 2
 
-**Bozza per confronto tecnico · 13 dicembre 2026**
+## Decisione concordata per il CCI · 13 dicembre 2026
+
+**La Control Room legge esclusivamente `cci_monitor` da `GET /api/system/health` per conoscere lo stato del monitoraggio CCI.** La consultazione delle misure, le condizioni diagnostiche, i dettagli degli allarmi, lo storico, la configurazione e i test restano sull’Edge. Il controllo CCI esistente rimane indipendente.
+
+Per questo caso d'uso non occorrono endpoint aggiuntivi, manifest di funzionalità, interrogazioni a `/api/cci/*`, sincronizzazione dei campioni o replica degli eventi. Nessun fallback verso test attivi. Le alternative esaminate nell’analisi originale qui sotto sono archiviate e non costituiscono requisiti o prerequisiti della Milestone 2.
+
+### Contratto di compatibilità per le release successive
+
+Conservare il percorso, la chiave JSON di primo livello `cci_monitor` e la forma dell’oggetto restituito da alpha.3, anche quando il monitoraggio è spento. Preservare nomi, tipi, valori nulli ammessi e significato dei campi. Eventuali estensioni devono essere additive e facoltative per il lettore. Non includere misure, liste di allarmi o credenziali.
+
+| Campo | Tipo e interpretazione |
+|---|---|
+| `state` | Stringa. `unconfigured` senza IP salvato, `disabled` configurato e spento, `pending` in attesa, `online` comunicazione attiva, `stale` dati non aggiornati, `offline` dopo la tolleranza. |
+| `quality` | Stringa fra `good`, `partial`, `stale`, `missing`. Una comunicazione online può avere dati parziali. |
+| `enabled`, `running` | Booleani. Abilitazione e thread in esecuzione sono distinti dalla connessione. |
+| `valid_at`, `latency_ms` | Ultimo successo UTC in formato ISO 8601 e durata numerica del ciclo in millisecondi, entrambi nullable. |
+| `errors`, `error`, `storage_error` | Conteggio intero dei cicli falliti dall’ultimo reset e due stringhe nullable. Il conteggio storico non indica un guasto attivo. I testi non sono codici stabili. |
+| `device_id`, `name`, `profile` | Stringhe mantenute per compatibilità. L’impronta locale non identifica univocamente l’apparato nella flotta. |
+
+**Compatibilità in lettura.** Campo assente, nullo o stato sconosciuto indicano stato non disponibile. Un timeout HTTP riguarda la visibilità dell’Edge. Nessuno di questi casi dimostra che il CCI sia offline. Lo stato `online` riguarda la comunicazione del monitor, indipendentemente da segnalazioni locali o dalla connessione inversa al server Guardian.
+
+**Verifica di release.** Il test `backend/tests/test_cci_health_contract.py` controlla la rotta, l’oggetto serializzato nei sei stati e l’esclusione di misure e allarmi. Non richiede connessioni a un CCI.
+
+---
+
+## Archivio · valutazione precedente alla decisione
 
 Base verificata [v1.7.0-alpha.3, 5353076](https://github.com/CTApv/CCI_Edge/tree/5353076b99e07c6c259b7fc2ad52601d9ba6cbc1). Le proposte ricevute si riferiscono ad alpha.1. La verifica riguarda il codice Edge e le risposte già osservate, non l'implementazione interna della Control Room. Le sezioni da 3 in poi descrivono un contratto **proposto**, salvo dove si indica esplicitamente lo stato attuale. Nessuna modifica applicativa, migrazione o intervento sugli impianti.
 
-**Decisione raccomandata.** Concordare prima le chiavi di identità e le regole di continuità, la qualità per segnale e il ciclo di vita di un episodio. Aggiungere poi un contratto passivo di flotta riusando la cache esistente. La sincronizzazione completa dei campioni può procedere separatamente. La notifica di un rientro richiede un episodio persistito e una lettura valida che lo chiude.
+**Raccomandazione iniziale superata per il CCI.** Concordare prima le chiavi di identità e le regole di continuità, la qualità per segnale e il ciclo di vita di un episodio. Aggiungere poi un contratto passivo di flotta riusando la cache esistente. La sincronizzazione completa dei campioni può procedere separatamente. La notifica di un rientro richiede un episodio persistito e una lettura valida che lo chiude.
 
 ### Sintesi per la riunione
 
