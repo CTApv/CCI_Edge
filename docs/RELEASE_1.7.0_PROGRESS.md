@@ -1,4 +1,4 @@
-# Milestone CCI · v1.7.0-alpha.1 · 13 dicembre 2026
+# Milestone CCI · v1.7.0-alpha.2 · 13 dicembre 2026
 
 Implementazione integrata su v1.6.18. Collaudo parziale in lettura su impianti. Nessun aggiornamento in produzione o scrittura Modbus. La versione di sviluppo è impostata nell'esempio backend e nel collaudo locale tramite PV_EDGE_MANAGER_VERSION. Restano invariati i metadati delle immagini esistenti.
 
@@ -28,7 +28,7 @@ Su un gateway in servizio, dopo il backup verificato di entrambi i database, il 
 
 Con un simulatore in un secondo contenitore senza rete esterna, la sequenza online, stale, offline e online è stata registrata correttamente. L'anomalia è rimasta attiva fino alla lettura valida di rientro. Il collaudo continuativo del CCI reale rimane aperto.
 
-## Revisione dell'interfaccia dopo alpha.1
+## Interfaccia di alpha.2
 
 La panoramica mostra potenze e frequenza, misure per fase, stati, anomalie, regolazione e confronto con gli inverter senza sezioni richiudibili. Lo storico carica fino a 120 campioni soltanto all'apertura e filtra la sorgente corrente. Chiudendo la vista si interrompe la richiesta ancora in corso e si rilascia lo stato della tabella. Rimosso il download JSON lato browser. Conservazione SQLite e API invariate.
 
