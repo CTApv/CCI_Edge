@@ -4187,6 +4187,7 @@ function FleetSetpointSummaryCard({
           error={cciToggleError}
           onToggle={onToggleCci}
         />
+        <CciBadge fleet={fleetControl} />
         <span>{fleetSetpointNote}</span>
         <span>{fleetSetpointConfigLabel}</span>
         <span>{fleetSetpointCaption}</span>
@@ -4449,7 +4450,6 @@ function CciControlToggle({
           {busy ? "Attendi..." : cciEnabled ? "ON" : "OFF"}
         </button>
       </span>
-      <CciBadge fleet={fleetControl} />
       {error ? <span className="summary-card-setpoint__error">{error}</span> : null}
     </>
   );
@@ -7956,6 +7956,7 @@ export default function App() {
                       {fleetSetpointCaption}
                     </p>
                   </OperatorSummaryCard>
+                  <CciBadge fleet={fleetControl} card />
                 </>
               ) : (
                 <>

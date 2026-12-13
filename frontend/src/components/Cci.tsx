@@ -79,6 +79,7 @@ function fmt(v: Values[string] | undefined, u = "") {
   );
 }
 const icons = {
+  bell: "M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 20a2.5 2.5 0 0 0 4 0",
   pulse: "M2 12h5l3-9 4 18 3-9h5",
   bolt: "M14 2 4 14h7l-1 8 10-12h-7z",
   wave: "M2 12Q7 0 12 12T22 12M2 17Q7 5 12 17T22 17",
@@ -180,7 +181,8 @@ export function CciSettings() {
   const open = async () => {
     tell("");
     try {
-      set(await request<Config>("/cci/config"));
+      const saved = await request<Config>("/cci/config");
+      set({ ...saved, ip: saved.ip ?? "10.56.69.1" });
     } catch (e) {
       tell(String(e));
     }
@@ -519,9 +521,15 @@ function Row({ label, value }: { label: string; value: string }) {
 
 export const CciSummary = createContext<DashboardSummary | null>(null);
 
-export function CciBadge({ fleet }: { fleet: FleetControlStatus | null }) {
+export function CciBadge({
+  fleet,
+  card = false,
+}: {
+  fleet: FleetControlStatus | null;
+  card?: boolean;
+}) {
   const summary = useContext(CciSummary);
-  const [data, set] = useState<Status>();
+  const [snapshot, set] = useState<Status>();
   const [open, show] = useState(false);
   const [history, expand] = useState(false);
   const [failed, fail] = useState(false);
@@ -549,7 +557,29 @@ export function CciBadge({ fleet }: { fleet: FleetControlStatus | null }) {
       window.removeEventListener("cci-config", load);
     };
   }, []);
-  if (!data) return null;
+  if (!snapshot && !failed)
+    return card ? (
+      <div className="operator-summary-card cci-card" aria-busy="true">
+        <span className="operator-summary-card__label">Supervisione CCI</span>
+        Connessione…
+      </div>
+    ) : null;
+  const data: Status = snapshot ?? {
+    device_id: "",
+    at: "",
+    name: "CCI",
+    state: "pending",
+    quality: "missing",
+    valid_at: null,
+    latency_ms: null,
+    error: null,
+    storage_error: null,
+    errors: 0,
+    values: {},
+    alarms: [],
+    registers: [],
+    inputs: {},
+  };
   const v = data.values,
     c = fleet?.control_confidence;
   const active = data.alarms.filter((a) => a.active).length;
@@ -565,29 +595,64 @@ export function CciBadge({ fleet }: { fleet: FleetControlStatus | null }) {
     age <= 30000 &&
     data.valid_at &&
     Math.abs(Date.parse(data.valid_at) - Date.now()) <= 30000;
-  const label =
-    data.state === "online" && !failed
-      ? state +
-        " · " +
-        (data.quality === "partial" ? "Dati parziali · " : "") +
-        "Anomalie " +
-        active
-      : state;
+  const notices =
+    active +
+    Number(Boolean(data.storage_error)) +
+    Number(data.quality === "partial");
+  const attention =
+    notices > 0 ||
+    failed ||
+    Boolean(data.error) ||
+    ["offline", "stale"].includes(data.state);
+  const accessibleName =
+    "Supervisione CCI · " +
+    state +
+    (notices
+      ? " · " + notices + (notices === 1 ? " segnalazione" : " segnalazioni")
+      : "");
   return (
     <>
       <button
         type="button"
-        className="cci-badge"
-        data-warn={
-          failed ||
-          active > 0 ||
-          ["offline", "stale"].includes(data.state) ||
-          data.quality === "partial"
-        }
+        className={card ? "operator-summary-card cci-card" : "cci-badge"}
+        data-online={live}
+        aria-label={accessibleName}
+        aria-haspopup="dialog"
+        title={accessibleName}
         onClick={() => show(true)}
       >
-        Monitor CCI · {label}
-        {live ? " · P " + (v.d10 ? "operativa" : "non operativa") : ""}
+        {card ? (
+          <span className="operator-summary-card__label">Supervisione CCI</span>
+        ) : (
+          "Monitor CCI · "
+        )}
+        <span className="cci-status-line">
+          <span className="cci-connection">{state}</span>
+          {notices > 0 && (
+            <span className="cci-notification" aria-hidden="true">
+              <Icon name="bell" />
+              {notices}
+            </span>
+          )}
+        </span>
+        {card && (
+          <span className="cci-open">
+            <span>
+              {live && p != null ? "PdC · " + fmt(p, "kW") : "Apri dettagli"}
+            </span>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              aria-hidden="true"
+            >
+              <path d="M3 8h10m-5-5 5 5-5 5" />
+            </svg>
+          </span>
+        )}
       </button>
       {open && (
         <Modal
@@ -666,8 +731,11 @@ export function CciBadge({ fleet }: { fleet: FleetControlStatus | null }) {
             ) : (
               <>
                 {!live && (
-                  <div className="cci-notice" role="status">
-                    <Icon name="alert" />
+                  <div
+                    className={attention ? "cci-notice" : "cci-clear"}
+                    role="status"
+                  >
+                    <Icon name={attention ? "alert" : "pulse"} />
                     <div>
                       <b>{state}</b> ·{" "}
                       {data.valid_at
@@ -682,6 +750,39 @@ export function CciBadge({ fleet }: { fleet: FleetControlStatus | null }) {
                 {data.storage_error && (
                   <div className="cci-notice">
                     Errore di archiviazione · {data.storage_error}
+                  </div>
+                )}
+                {live && data.quality === "partial" && (
+                  <div className="cci-notice" role="status">
+                    <Icon name="alert" />
+                    Dati parziali · Alcune misure non sono disponibili.
+                  </div>
+                )}
+                {!!data.alarms.length && (
+                  <div className="cci-events" role="status">
+                    {[...data.alarms]
+                      .sort((a, b) => Number(b.active) - Number(a.active))
+                      .map((a) => (
+                        <div
+                          className={a.active ? "cci-notice" : "cci-clear"}
+                          key={a.id}
+                        >
+                          <Icon name={a.active ? "alert" : "clock"} />
+                          <div>
+                            <b>{alarmName(a.description)}</b> ·{" "}
+                            {a.active
+                              ? live
+                                ? "Anomalia attiva"
+                                : "Ultimo stato anomalo"
+                              : "Rientrata"}
+                            <div>
+                              Dal {date(a.since)}
+                              {a.cleared ? " al " + date(a.cleared) : ""} ·{" "}
+                              {duration(a.since, a.cleared ?? data.valid_at)}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
                   </div>
                 )}
                 <div className="cci-kpis">
@@ -795,33 +896,6 @@ export function CciBadge({ fleet }: { fleet: FleetControlStatus | null }) {
                     ))}
                   </Panel>
                 </div>
-                {!!data.alarms.length && (
-                  <div className="cci-events" role="status">
-                    {[...data.alarms]
-                      .sort((a, b) => Number(b.active) - Number(a.active))
-                      .map((a) => (
-                        <div
-                          className={a.active ? "cci-notice" : "cci-clear"}
-                          key={a.id}
-                        >
-                          <Icon name={a.active ? "alert" : "clock"} />
-                          <div>
-                            <b>{alarmName(a.description)}</b> ·{" "}
-                            {a.active
-                              ? live
-                                ? "Anomalia attiva"
-                                : "Ultimo stato anomalo"
-                              : "Rientrata"}
-                            <div>
-                              Dal {date(a.since)}
-                              {a.cleared ? " al " + date(a.cleared) : ""} ·{" "}
-                              {duration(a.since, a.cleared ?? data.valid_at)}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                )}
                 <div className="cci-pair">
                   <Panel title="Regolazione CCI" icon="adjust">
                     <div className="cci-targets">

@@ -16,11 +16,6 @@
   justify-self: start;
   max-width: 100%;
 }
-.cci-badge[data-warn="true"] {
-  color: #ffca7a;
-  background: #dd882421;
-  border-color: #ffc15c66;
-}
 .cci-dialog {
   --line: #263c50;
   --muted: #a9bdd1;
@@ -559,9 +554,6 @@ body:has(.cci-dialog[open]) {
   }
 }
 @media (max-width: 800px) {
-  .cci-scroll .cci-kpis {
-    order: -2;
-  }
   .cci-scroll .cci-events,
   .cci-scroll > .cci-notice {
     order: -1;
@@ -736,22 +728,185 @@ body:has(.cci-dialog[open]) {
     display: none;
   }
 }
-.control-room--operator
-  .operator-summary-card__external-status:has(.cci-badge) {
-  grid-template-columns: minmax(0, 1fr) auto minmax(90px, 30%);
+.control-room--operator .control-header-actions:has(.cci-card) {
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(164px, 0.52fr);
+  container-type: inline-size;
 }
-.operator-summary-card__external-status .cci-badge {
-  grid-column: auto;
-  font-size: 11px;
-  padding: 3px 6px;
+.control-room--operator .operator-summary-card.cci-card {
+  position: relative;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  min-width: 0;
+  padding: 12px 14px;
+  align-content: space-between;
+  gap: 6px;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+.cci-card .operator-summary-card__label {
+  padding-right: 14px;
+}
+.cci-card .cci-connection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(16px, 1.25vw, 21px);
   line-height: 1.15;
+  font-weight: 650;
+  letter-spacing: -0.02em;
 }
-@media (max-width: 700px) {
-  .control-room--operator
-    .operator-summary-card__external-status:has(.cci-badge) {
-    grid-template-columns: minmax(0, 1fr) auto;
+.cci-card .cci-connection:before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 4px #94adc31a;
+}
+.cci-card .cci-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cci-open svg {
+  flex: none;
+  color: #88c9ff;
+}
+.cci-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.cci-badge[data-online="true"],
+.control-room--operator .operator-summary-card.cci-card[data-online="true"] {
+  border-color: #38bd8d77;
+  background: linear-gradient(125deg, #0c302c, #0a1c24);
+}
+.cci-badge[data-online="true"],
+.cci-card[data-online="true"] .cci-connection,
+.cci-card[data-online="true"] .cci-open svg {
+  color: #69ecc0;
+}
+.cci-card[data-online="true"] .cci-connection:before {
+  box-shadow: 0 0 0 4px #38d99f20;
+}
+.cci-card[data-online="true"] .operator-summary-card__label,
+.cci-card[data-online="true"] .cci-open {
+  color: #bbdfd6;
+}
+.cci-status-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cci-card .cci-status-line {
+  justify-content: space-between;
+}
+.cci-status-line .cci-notification {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 20px;
+  line-height: 1;
+  font-size: 13px;
+  font-weight: 650;
+  color: inherit;
+  background: #a0bbcf21;
+  border: 1px solid #afc8de42;
+}
+.cci-status-line .cci-notification svg {
+  width: 15px;
+  height: 15px;
+}
+[data-online="true"] .cci-status-line .cci-notification {
+  color: #eef8ff;
+}
+.cci-card:is(:hover, :focus-visible),
+.cci-badge:is(:hover, :focus-visible) {
+  outline: 2px solid #82caff;
+  outline-offset: -2px;
+}
+.cci-scroll .cci-notice {
+  background: #341e29;
+  border-color: #89404a;
+  color: #ffc2c5;
+}
+.cci-scroll .cci-notice svg {
+  color: #ff737b;
+}
+.cci-scroll .cci-pill[data-tone="amber"] {
+  background: #ff60601c;
+  color: #ffa5a8;
+}
+.control-room--operator .control-header:has(.cci-card) {
+  max-height: none;
+}
+.control-room--operator
+  .control-header-actions
+  .operator-summary-card--external-setpoint {
+  grid-template-columns: minmax(118px, 0.42fr) minmax(0, 0.58fr);
+}
+@container (max-width:1040px) {
+  .control-header-actions
+    .operator-summary-card
+    .operator-summary-card__command-strip {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
   }
-  .operator-summary-card__external-status .cci-badge {
-    grid-column: 1/-1;
+  .control-header-actions
+    .operator-summary-card
+    .operator-summary-card__command-controls {
+    display: grid;
+    grid-template-columns: minmax(60px, 1fr) auto auto;
+    gap: 5px;
+  }
+  .control-header-actions
+    .operator-summary-card
+    .operator-summary-card__command-controls
+    :is(.action-button, .secondary-button) {
+    padding: 0 8px;
+    font-size: 0.82rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .control-header-actions .operator-summary-card .operator-summary-card__input {
+    width: 100%;
+    min-width: 0;
+  }
+  .control-room--operator .operator-summary-card.cci-card {
+    padding: 10px;
+  }
+}
+@media (max-width: 800px) {
+  .control-room--operator .control-header-actions:has(.cci-card) {
+    grid-template-columns: 1fr;
+  }
+  .control-room--operator .operator-summary-card.cci-card {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 12px 16px;
+  }
+  .cci-card .cci-status-line {
+    justify-content: flex-start;
+    gap: 12px;
+  }
+  .cci-card .cci-open {
+    grid-area: 1/2/3/3;
+    gap: 10px;
+  }
+
+  .cci-card .operator-summary-card__label {
+    grid-area: 1/1;
   }
 }
