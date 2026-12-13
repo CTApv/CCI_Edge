@@ -1,3 +1,4 @@
+import { CciBadge, CciSettings, CciSummary } from "./components/Cci";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import {
@@ -3393,20 +3394,11 @@ function OperatorDashboardSettingsCard({
       </div>
       <strong>{section.title}</strong>
       <p className="operator-settings-card__description">{section.description}</p>
-      <div className="operator-settings-card__status-row">
-        <span className={`wizard-chip ${enabled ? "" : "wizard-chip--muted"}`}>
-          {enabled ? "Animazione attiva" : "Animazione spenta"}
-        </span>
-      </div>
-      <button
-        className="secondary-button settings-toggle-button operator-settings-card__toggle"
-        type="button"
-        aria-pressed={enabled}
-        onClick={() => onToggle(!enabled)}
-      >
-        <span>{enabled ? "Disabilita" : "Abilita"}</span>
-        <strong>{enabled ? "ON" : "OFF"}</strong>
-      </button>
+      <CciSettings />
+      <label className="cci-solar">
+        <input type="checkbox" checked={enabled} onChange={() => onToggle(!enabled)} />
+        Sfondo solare
+      </label>
       <SettingsCardHint section="dashboard" />
     </article>
   );
@@ -4457,6 +4449,7 @@ function CciControlToggle({
           {busy ? "Attendi..." : cciEnabled ? "ON" : "OFF"}
         </button>
       </span>
+      <CciBadge fleet={fleetControl} />
       {error ? <span className="summary-card-setpoint__error">{error}</span> : null}
     </>
   );
@@ -7646,7 +7639,7 @@ export default function App() {
   );
 
   return (
-    <>
+    <CciSummary.Provider value={summary}>
       <SolarAmbientBackground enabled={solarBackgroundEnabled} />
       <div className="app-shell">
       <div
@@ -8790,6 +8783,6 @@ export default function App() {
         />
       ) : null}
       </div>
-    </>
+    </CciSummary.Provider>
   );
 }

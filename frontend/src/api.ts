@@ -11,6 +11,7 @@ export type ConnectionSettings = Record<string, ConnectionValue>;
 
 export type DashboardSummary = {
   physical_measurements_available?: boolean;
+  oldest_power_at?: string | null;
   total_devices: number;
   online_devices: number;
   offline_devices: number;
@@ -562,6 +563,7 @@ export type SystemHealthServiceLevelsSnapshot = {
 };
 
 export type SystemHealthResponse = {
+  cci_monitor?: { enabled: boolean; state: string; valid_at: string | null; latency_ms: number | null; errors: number; running: boolean };
   generated_at: string;
   identity: SystemHealthIdentitySnapshot;
   status_counts: SystemHealthStatusCounts;
@@ -944,7 +946,7 @@ export function runRa1Lab(deviceId: string, action: string, payload?: Record<str
   });
 }
 
-async function request<T>(path: string, init?: RequestOptions): Promise<T> {
+export async function request<T>(path: string, init?: RequestOptions): Promise<T> {
   let response: Response;
   const { timeoutMs, signal: externalSignal, ...fetchInit } = init ?? {};
   const controller = new AbortController();

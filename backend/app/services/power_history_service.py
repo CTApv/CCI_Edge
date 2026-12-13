@@ -502,6 +502,18 @@ class PowerHistoryService:
         finally:
             connection.close()
 
+    def append_cci(self, at: str, payload: str) -> None:
+        with self._get_connection() as db:
+            db.execute("CREATE TABLE IF NOT EXISTS cci_samples(id INTEGER PRIMARY KEY, at TEXT, payload TEXT)")
+            db.execute("INSERT INTO cci_samples(at,payload) VALUES(?,?)", (at, payload))
+            db.execute("DELETE FROM cci_samples WHERE id <= last_insert_rowid() - 10080")
+
+    def cci_history(self, limit: int):
+        with self._get_connection() as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='cci_samples'").fetchone():
+                return []
+            return db.execute("SELECT at,payload FROM cci_samples ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+
     def _recover_from_database_error(self, exc: sqlite3.DatabaseError) -> bool:
         with self._lock:
             return self._recover_from_database_error_locked(exc)

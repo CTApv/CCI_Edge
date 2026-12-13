@@ -344,6 +344,13 @@ export function SystemHealthDrawer({
 
                 <article className={`system-health-card system-health-card--${tone}`}>
                   <p className="system-health-card-label">Polling engine</p>
+                  {health.cci_monitor?.enabled && (
+                    <small>
+                      Monitor CCI · {health.cci_monitor.running ? health.cci_monitor.state : "fermo"}
+                      {" · "}{health.cci_monitor.latency_ms ?? "—"} ms · {health.cci_monitor.errors} errori
+                      {" · "}{health.cci_monitor.valid_at ? new Date(health.cci_monitor.valid_at).toLocaleString("it-IT") : "In attesa"}
+                    </small>
+                  )}
                   <strong>{health.polling.running ? "Attivo" : "Fermo"}</strong>
                   <span>
                     {health.polling.last_cycle_duration_ms != null

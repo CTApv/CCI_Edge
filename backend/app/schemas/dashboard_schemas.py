@@ -12,6 +12,7 @@ class DashboardActivePowerResponse(BaseModel):
 
 class DashboardSummaryResponse(BaseModel):
     physical_measurements_available: bool = True
+    oldest_power_at: str | None = None
     total_devices: int
     online_devices: int
     offline_devices: int

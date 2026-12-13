@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
 
+from app.services.cci_monitor import monitor
 from app.services.active_power_limit_resolver import active_power_limit_resolver
 from app.services.adaptive_communication_service import adaptive_communication_service
 from app.services.connection_manager import connection_manager
@@ -75,6 +76,7 @@ class SystemHealthService:
         slave_config = modbus_tcp_slave_config_service.get_config()
 
         return {
+            "cci_monitor": {k: v for k, v in monitor.snapshot().items() if k not in ("values", "alarms")},
             "generated_at": datetime.now(UTC).isoformat(),
             "identity": system_identity_service.get_snapshot(),
             "status_counts": status_counts,

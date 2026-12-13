@@ -1,0 +1,149 @@
+.cci-badge,
+.cci-solar {
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: normal;
+  text-transform: none;
+  grid-column: 1/-1;
+}
+.cci-badge {
+  border: 1px solid #5999bd66;
+  color: inherit;
+  background: #579bd415;
+  padding: 5px 10px;
+  border-radius: 20px;
+  cursor: pointer;
+  justify-self: start;
+  max-width: 100%;
+}
+.cci-badge[data-warn="true"] {
+  color: #ffca7a;
+  background: #dd882421;
+  border-color: #ffc15c66;
+}
+.cci-dialog {
+  box-sizing: border-box;
+  width: min(760px, 95vw);
+  max-height: 90dvh;
+  padding: 0 22px 24px;
+  color: #e3f2ff;
+  background: #0d2236;
+  border: 1px solid #31516b;
+  border-radius: 20px;
+  font: normal 14px/1.5 system-ui;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color-scheme: dark;
+}
+.cci-dialog::backdrop {
+  background: #04101ccc;
+}
+.cci-dialog header,
+.cci-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.cci-dialog header {
+  position: sticky;
+  top: 0;
+  background: #0d2236;
+  padding: 14px 0;
+  z-index: 1;
+}
+.cci-dialog h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.cci-dialog p,
+.cci-dialog span {
+  font: inherit;
+  color: #adc6de;
+}
+.cci-dialog h3,
+.cci-dialog summary,
+.cci-dialog a {
+  color: #7cd8ff;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cci-dialog details,
+.cci-row {
+  border-top: 1px solid #98c7fb26;
+  padding: 10px 0;
+}
+.cci-row b {
+  text-align: right;
+  flex-shrink: 0;
+  max-width: 48%;
+}
+.cci-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.cci-dialog fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.cci-stat,
+.cci-grid input,
+.cci-grid select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #31516b;
+  border-radius: 10px;
+  color: #deefff;
+  background: #15314a;
+  display: block;
+  font: inherit;
+}
+.cci-dialog .cci-stat strong {
+  display: block;
+  color: white;
+  font: 600 16px/1.6 system-ui;
+}
+.cci-table {
+  max-height: 320px;
+  overflow: auto;
+}
+.cci-table td,
+.cci-table th {
+  padding: 7px;
+  white-space: nowrap;
+  text-align: left;
+}
+.cci-table th {
+  position: sticky;
+  top: 0;
+  background: #15314a;
+}
+
+.control-room--operator
+  .operator-summary-card__external-status:has(.cci-badge) {
+  grid-template-columns: minmax(0, 1fr) auto minmax(90px, 30%);
+}
+.operator-summary-card__external-status .cci-badge {
+  grid-column: auto;
+  font-size: 11px;
+  padding: 3px 6px;
+  line-height: 1.15;
+}
+@media (max-width: 700px) {
+  .control-room--operator
+    .operator-summary-card__external-status:has(.cci-badge) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .operator-summary-card__external-status .cci-badge {
+    grid-column: 1/-1;
+  }
+}

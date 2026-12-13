@@ -202,25 +202,13 @@ export const SETTINGS_SECTION_CONTENT: Record<SettingsSectionAccent, SettingsSec
   dashboard: {
     legendLabel: "Dashboard",
     eyebrow: "Dashboard",
-    title: "Sfondo solare",
-    description:
-      "Animazione ambientale del cielo in base all'orario locale, con overlay blu coerente con l'app.",
-    menuHintLabel: "Uso consigliato",
-    menuHint:
-      "Lascialo spento se vuoi la dashboard classica; abilitalo quando vuoi un riferimento visivo leggero alla fase del giorno.",
-    drawerTitle: "Sfondo dashboard",
-    drawerCopy:
-      "Controlla solo lo sfondo dell'app e non modifica polling, comandi o viste operative.",
-    guidance: [
-      {
-        label: "Comportamento",
-        text: "Quando e disattivo non viene renderizzata nessuna animazione e la dashboard mantiene lo sfondo attuale.",
-      },
-      {
-        label: "Persistenza",
-        text: "La scelta resta salvata sul browser dell'operatore, senza impattare gli altri client.",
-      },
-    ],
+    title: "Monitoraggio e notifiche",
+    description: "Configura la lettura Modbus TCP del CCI e verifica la comunicazione.",
+    menuHintLabel: "Supervisione CCI",
+    menuHint: "La lettura è indipendente dal controllo. Lo sfondo resta una preferenza del browser.",
+    drawerTitle: "Monitoraggio CCI",
+    drawerCopy: "Acquisizione in sola lettura.",
+    guidance: [{ label: "Test", text: "Verifica indirizzi e ordine dei dati prima di abilitare il monitoraggio." }],
   },
 };
 

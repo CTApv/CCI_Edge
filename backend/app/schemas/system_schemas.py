@@ -304,6 +304,7 @@ class SystemHealthServiceLevelsSnapshot(BaseModel):
 
 
 class SystemHealthResponse(BaseModel):
+    cci_monitor: dict | None = None
     generated_at: str
     identity: SystemHealthIdentitySnapshot
     status_counts: SystemHealthStatusCounts

@@ -56,6 +56,7 @@ class DashboardService:
         total_devices = len(devices)
         online_devices = 0
         offline_devices = 0
+        power_times = []
         total_power_kw = 0.0
         nominal_power_kw = 0.0
         nominal_power_device_count = 0
@@ -82,6 +83,8 @@ class DashboardService:
                     )
                     if sanitized_power_kw is not None:
                         total_power_kw += sanitized_power_kw
+                        if cache_entry.timestamp:
+                            power_times.append(cache_entry.timestamp)
                     daily_energy_kwh += cache_entry.metrics.daily_energy_kwh
                     total_energy_kwh += cache_entry.metrics.total_energy_kwh
 
@@ -103,6 +106,7 @@ class DashboardService:
             online_devices=online_devices,
             offline_devices=offline_devices,
             active_alarms=active_alarms,
+            oldest_power_at=min(power_times) if power_times and len(power_times) == total_devices else None,
             total_power_kw=round(total_power_kw, 1),
             nominal_power_kw=round(nominal_power_kw, 1),
             nominal_power_device_count=nominal_power_device_count,
