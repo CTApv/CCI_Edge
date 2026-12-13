@@ -9,7 +9,7 @@ Implementazione integrata su v1.6.18. Collaudo parziale in lettura su impianti. 
 - backend/app/services/cci_monitor.py usa un thread dedicato gestito da app/main.py, un client TCP per tentativo e due letture per ciclo. Attesa predefinita 10 s dopo il ciclo, timeout 2 s, 1 tentativo, offline dopo 30 s dal primo ciclo fallito. Uno scambio incompleto invalida il ciclo. Cache con ultimo valido e qualità, nessun rientro su errore. Al riavvio recupera l'ultimo campione come obsoleto se la sorgente coincide. Ogni modifica alla configurazione azzera la cache corrente.
 - SQLite aggiuntivo nei due database esistenti. cci_config nel principale, cci_samples nel database storico tramite power_history_service.py. Salva al cambio di stato, qualità o bit e al primo ciclo dopo 60 s. Massimo 10.080 righe, meno di sette giorni se le transizioni sono frequenti. Conservare entrambi i database nei backup. Il provisioning senza configurazione lascia la funzione spenta. Per rollback ripristinare la build precedente secondo DEPLOY_RUNBOOK, che ignora le tabelle aggiunte. Non eliminare le tabelle.
 - backend/app/api/routes_cci.py espone GET/PUT /api/cci/config, POST /api/cci/test senza salvataggio, GET /api/cci/status e GET /api/cci/history?limit=180 (massimo 1440, recenti prima). /api/system/health aggiunge cci_monitor. Stesso perimetro di accesso delle API Edge esistenti. Nessuna nuova autenticazione per ruolo. Limitare configurazione e test agli amministratori a livello di accesso di rete o proxy prima di esporli fuori dalla rete fidata.
-- frontend/src/components/Cci.tsx e Cci.css, App.tsx, settingsSections.ts, api.ts e SystemHealthDrawer.tsx. Card Monitoraggio e notifiche, preferenza sfondo locale, indicatore separato dal controllo, supervisione, grafici ed export JSON degli ultimi campioni della sorgente nella finestra. dashboard_service.py aggiunge oldest_power_at a /api/dashboard/summary solo con copertura completa. Differenza PDC meno inverter solo con d4 attivo e dati entro 30 s. Verificare orologi e segno. Nessuna azione di controllo.
+- frontend/src/components/Cci.tsx e Cci.css, App.tsx, settingsSections.ts, api.ts e SystemHealthDrawer.tsx. Card Monitoraggio e notifiche, preferenza sfondo locale, indicatore separato dal controllo, supervisione, grafici e tabella dei campioni. dashboard_service.py aggiunge oldest_power_at a /api/dashboard/summary solo con copertura completa. Differenza PDC meno inverter solo con d4 attivo e dati entro 30 s. Verificare orologi e segno. Nessuna azione di controllo.
 
 ## Riscontri di campo
 
@@ -27,6 +27,12 @@ Tre CCI con risposte FC04 e FC02, porta 502 e Unit ID 1. Ordine CDAB confermato 
 Su un gateway in servizio, dopo il backup verificato di entrambi i database, il backend candidato è stato eseguito in un contenitore temporaneo con dati separati. Il CCI reale ha chiuso la connessione prima della risposta FC04 in nove cicli a intervalli di 15 s. Dopo 30 s lo stato è passato da stale a offline con qualità missing, nessuna misura sintetica e storico disponibile. Il polling di produzione e il collegamento inverso sono rimasti attivi, con cinque inverter online ai controlli. I contenitori temporanei sono stati rimossi.
 
 Con un simulatore in un secondo contenitore senza rete esterna, la sequenza online, stale, offline e online è stata registrata correttamente. L'anomalia è rimasta attiva fino alla lettura valida di rientro. Il collaudo continuativo del CCI reale rimane aperto.
+
+## Revisione dell'interfaccia dopo alpha.1
+
+La panoramica mostra potenze e frequenza, misure per fase, stati, anomalie, regolazione e confronto con gli inverter senza sezioni richiudibili. Lo storico carica fino a 120 campioni soltanto all'apertura e filtra la sorgente corrente. Chiudendo la vista si interrompe la richiesta ancora in corso e si rilascia lo stato della tabella. Rimosso il download JSON lato browser. Conservazione SQLite e API invariate.
+
+Verifica locale con Chrome e simulatore, dati di esempio per la panoramica e 120 campioni sintetici per i grafici. Controllati configurazione, test, salvataggio, tre modalità della dashboard, perdita di comunicazione, assenza di esportazione e larghezze da 320 a 1440 px. Nessun aggiornamento in campo per questa revisione.
 
 ## Checklist prima del rilascio stabile
 

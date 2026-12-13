@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import {
   createContext,
   useContext,
@@ -72,18 +73,55 @@ function fmt(v: Values[string] | undefined, u = "") {
   if (v == null) return "—";
   if (typeof v === "boolean") return v ? "Sì" : "No";
   return (
-    v.toLocaleString("it-IT", { maximumFractionDigits: 5 }) +
-    (u && u !== "-" ? " " + u : "")
+    v.toLocaleString("it-IT", {
+      maximumFractionDigits: Math.abs(v) > 0 && Math.abs(v) < 0.01 ? 5 : 2,
+    }) + (u && u !== "-" ? " " + u : "")
   );
 }
+const icons = {
+  pulse: "M2 12h5l3-9 4 18 3-9h5",
+  bolt: "M14 2 4 14h7l-1 8 10-12h-7z",
+  wave: "M2 12Q7 0 12 12T22 12M2 17Q7 5 12 17T22 17",
+  grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  meter: "M3 18a10 10 0 1 1 18 0H3zM12 15l5-6",
+  signal: "M3 19V15m6 4V11m6 8V7m6 12V3",
+  cross: "M6 6l12 12M6 18 18 6",
+  adjust: "M3 6h6m4 0h8M3 18h10m4 0h4M9 4h4v4H9zM13 16h4v4h-4z",
+  compare: "M3 7h17l-4-4M21 17H4l4 4",
+  clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2",
+  alert: "M12 3 2 21h20L12 3zM12 10v4m0 3v.2",
+};
+type SymbolName = keyof typeof icons;
+function Icon({ name }: { name: SymbolName }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="19"
+      height="19"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={icons[name]} />
+    </svg>
+  );
+}
+
 function Modal({
   title,
   close,
   children,
+  tools,
+  summary,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
+  tools?: ReactNode;
+  summary?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -91,23 +129,41 @@ function Modal({
     el.showModal();
     return () => el.close();
   }, []);
-  return (
+  return createPortal(
     <dialog
-      className="cci-dialog"
+      className={"cci-dialog" + (tools ? " cci-wide" : "")}
       ref={ref}
       aria-label={title}
       onCancel={close}
     >
       <header>
-        <h2>{title}</h2>
-        <button type="button" className="secondary-button" onClick={close}>
-          Chiudi
+        <div className="cci-title">
+          <i>
+            <Icon name={tools ? "pulse" : "adjust"} />
+          </i>
+          <div>
+            <small>{tools ? "Supervisione CCI" : "Configurazione"}</small>
+            <h2>{title}</h2>
+          </div>
+        </div>
+        {summary}
+        <button
+          type="button"
+          className="cci-close"
+          aria-label="Chiudi"
+          title="Chiudi"
+          onClick={close}
+        >
+          <Icon name="cross" />
         </button>
       </header>
+      {tools}
       {children}
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
+
 const fields = {
   port: ["Porta TCP", 1, 65535],
   unit: ["Unit ID", 0, 255],
@@ -263,19 +319,25 @@ export function CciSettings() {
                   </label>
                 ))}
               </div>
-              <button
-                id="cci-test"
-                className="secondary-button"
-                disabled={!cfg.ip}
-                type="submit"
-              >
-                Test comunicazione
-              </button>{" "}
-              <button className="primary-button" type="submit">
-                Salva
-              </button>
+              <div className="cci-actions">
+                <button
+                  id="cci-test"
+                  className="secondary-button"
+                  disabled={!cfg.ip}
+                  type="submit"
+                >
+                  Test comunicazione
+                </button>{" "}
+                <button className="primary-button" type="submit">
+                  Salva
+                </button>
+              </div>
             </fieldset>
-            <p role="status">{busy ? "Operazione in corso…" : message}</p>
+            {(busy || message) && (
+              <p className="cci-response" role="status">
+                {busy ? "Operazione in corso…" : message}
+              </p>
+            )}
           </form>
         </Modal>
       )}
@@ -301,7 +363,13 @@ function Trend({
   const values = points
     .map((p) => p.value)
     .filter((v): v is number => typeof v === "number");
-  if (!values.length) return null;
+  if (!values.length)
+    return (
+      <div className="cci-trend">
+        {title}
+        <p>Nessun valore valido</p>
+      </div>
+    );
   const lo = Math.min(...values),
     hi = Math.max(...values);
   const start = points[0].time,
@@ -320,48 +388,69 @@ function Trend({
   }
   return (
     <div className="cci-trend">
-      <Row label={title} value={fmt(lo) + " – " + fmt(hi)} />
-      <svg role="img" aria-label={title} viewBox="0 0 600 72" width="100%">
-        <path
-          d={path}
-          fill="none"
-          stroke="#77ddff"
-          strokeWidth="3"
-          strokeLinecap="round"
-        />
-      </svg>
+      <Row label={title} value={"Min " + fmt(lo) + " · Max " + fmt(hi)} />
+      {values.length === 1 ? (
+        <p>Un solo valore valido. Il grafico richiede almeno due campioni.</p>
+      ) : (
+        <svg role="img" aria-label={title} viewBox="0 0 600 72" width="100%">
+          <path
+            d={path}
+            fill="none"
+            stroke="#77ddff"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        </svg>
+      )}
     </div>
   );
 }
 
-function History({ device }: { device: string }) {
-  const [rows, set] = useState<Sample[]>([]);
+function History({
+  device,
+  inputs,
+}: {
+  device: string;
+  inputs: Status["inputs"];
+}) {
+  const [rows, set] = useState<Sample[]>();
   const [error, tell] = useState("");
   useEffect(() => {
-    request<Sample[]>("/cci/history")
+    const controller = new AbortController();
+    request<Sample[]>("/cci/history?limit=120", { signal: controller.signal })
       .then((samples) => set(samples.filter((r) => r.device_id === device)))
-      .catch((e) => tell(String(e)));
+      .catch((e) => {
+        if (!controller.signal.aborted) tell(String(e));
+      });
+    return () => controller.abort();
   }, [device]);
-  if (!rows.length) return <p>{error || "Nessun campione disponibile"}</p>;
+  if (!rows?.length)
+    return (
+      <p role="status">
+        {error ||
+          (rows
+            ? "Nessun campione disponibile per questo CCI."
+            : "Caricamento dello storico…")}
+      </p>
+    );
   return (
     <>
-      <a
-        download="cci.json"
-        href={
-          "data:application/json;charset=utf-8," +
-          encodeURIComponent(JSON.stringify(rows))
-        }
-      >
-        Esporta {rows.length} campioni JSON
-      </a>
       <p>
-        {date(rows[rows.length - 1].at)} → {date(rows[0].at)} · Minimo e massimo
+        {rows.length} {rows.length === 1 ? "campione" : "campioni"} ·{" "}
+        {date(rows[rows.length - 1].at)} → {date(rows[0].at)}
       </p>
-      <Trend rows={rows} signal="r1" title="P al PDC (kW)" />
-      <Trend rows={rows} signal="r3" title="Q al PDC (kVAr)" />
-      <Trend rows={rows} signal="r33" title="Setpoint P (%)" />
-      <Trend rows={rows} signal="r37" title="Setpoint Q (%)" />
-      <div className="cci-table">
+      <div className="cci-pair">
+        <Trend rows={rows} signal="r1" title="P al PDC (kW)" />
+        <Trend rows={rows} signal="r3" title="Q al PDC (kVAr)" />
+        <Trend rows={rows} signal="r33" title="Setpoint P (%)" />
+        <Trend rows={rows} signal="r37" title="Setpoint Q (%)" />
+      </div>
+      <div
+        className="cci-table"
+        tabIndex={0}
+        role="region"
+        aria-label="Campioni CCI"
+      >
         <table>
           <thead>
             <tr>
@@ -394,7 +483,7 @@ function History({ device }: { device: string }) {
                 <td>
                   {r.alarms
                     .filter((a) => a.active)
-                    .map((a) => a.id)
+                    .map((a) => alarmName(a.description))
                     .join(", ") || "—"}
                 </td>
                 <td>
@@ -405,7 +494,10 @@ function History({ device }: { device: string }) {
                         rows[i + 1]?.values[k] != null &&
                         rows[i + 1].values[k] !== r.values[k],
                     )
-                    .map((k) => k + " " + fmt(r.values[k]))
+                    .map(
+                      (k) =>
+                        (inputs[k.slice(1)] ?? k) + " · " + fmt(r.values[k]),
+                    )
                     .join(", ")}
                 </td>
               </tr>
@@ -499,145 +591,443 @@ export function CciBadge({ fleet }: { fleet: FleetControlStatus | null }) {
       </button>
       {open && (
         <Modal
-          title={"Supervisione · " + data.name}
+          title={data.name}
           close={() => {
             show(false);
             expand(false);
           }}
-        >
-          <div className="cci-grid">
-            {[
-              ["Modbus TCP", state],
-              ["Dati", failed ? "Non aggiornati" : quality[data.quality]],
-              ["Ultima lettura valida", date(data.valid_at)],
-              ["Ultimo ciclo", fmt(data.latency_ms, "ms")],
-              ["Anomalie note", data.valid_at ? String(active) : "—"],
-              ["Errori", String(data.errors)],
-            ].map(([l, x]) => (
-              <div className="cci-stat" key={l}>
-                {l}
-                <strong>{x}</strong>
+          summary={
+            <div className="cci-link">
+              <Pill
+                tone={
+                  live
+                    ? "green"
+                    : failed ||
+                        data.state === "offline" ||
+                        data.state === "stale"
+                      ? "amber"
+                      : "quiet"
+                }
+              >
+                Modbus · {state}
+              </Pill>
+              <span>Ultima lettura {date(data.valid_at)}</span>
+            </div>
+          }
+          tools={
+            <div className="cci-tools">
+              <div className="cci-switch">
+                <button
+                  type="button"
+                  aria-pressed={!history}
+                  onClick={() => expand(false)}
+                >
+                  <Icon name="grid" />
+                  Panoramica
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={history}
+                  onClick={() => expand(true)}
+                >
+                  <Icon name="clock" />
+                  Storico
+                </button>
               </div>
-            ))}
+              <div className="cci-meta">
+                <span>
+                  Dati{" "}
+                  <b>
+                    {failed
+                      ? "non aggiornati"
+                      : quality[data.quality]?.toLowerCase()}
+                  </b>
+                </span>
+                <span>
+                  Ultimo ciclo <b>{fmt(data.latency_ms, "ms")}</b>
+                </span>
+                <span>
+                  Errori <b>{data.errors}</b>
+                </span>
+                <span>
+                  Watchdog <b>{fmt(v.r0)}</b>
+                </span>
+              </div>
+            </div>
+          }
+        >
+          <div className="cci-scroll" key={history ? "history" : "overview"}>
+            {history ? (
+              <History
+                device={data.device_id}
+                inputs={data.inputs}
+                key={data.device_id}
+              />
+            ) : (
+              <>
+                {!live && (
+                  <div className="cci-notice" role="status">
+                    <Icon name="alert" />
+                    <div>
+                      <b>{state}</b> ·{" "}
+                      {data.valid_at
+                        ? "Ultimi dati noti. Le condizioni attuali non sono verificabili."
+                        : data.state === "unconfigured"
+                          ? "Configura il CCI in Monitoraggio e notifiche per vedere le misure."
+                          : "Nessuna lettura disponibile."}
+                      {data.error && <div>{data.error}</div>}
+                    </div>
+                  </div>
+                )}
+                {data.storage_error && (
+                  <div className="cci-notice">
+                    Errore di archiviazione · {data.storage_error}
+                  </div>
+                )}
+                <div className="cci-kpis">
+                  <Metric
+                    icon="bolt"
+                    title="Potenza attiva"
+                    value={v.r1}
+                    unit="kW"
+                  />
+                  <Metric
+                    icon="wave"
+                    title="Potenza reattiva"
+                    value={v.r3}
+                    unit="kVAr"
+                  />
+                  <Metric
+                    icon="meter"
+                    title="Potenza apparente"
+                    value={v.r5}
+                    unit="kVA"
+                  />
+                  <Metric
+                    icon="pulse"
+                    title="Frequenza"
+                    value={v.r27}
+                    unit="Hz"
+                  />
+                </div>
+                <div className="cci-pair">
+                  <Panel title="Punto di connessione" icon="grid">
+                    <table className="cci-phases">
+                      <thead>
+                        <tr>
+                          <th>Misura</th>
+                          <th>Fase 1</th>
+                          <th>Fase 2</th>
+                          <th>Fase 3</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <th>
+                            Tensione <small>kV</small>
+                          </th>
+                          {[v.r15, v.r17, v.r19].map((x, i) => (
+                            <td key={i}>{fmt(x)}</td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <th>
+                            Corrente <small>A</small>
+                          </th>
+                          {[v.r21, v.r23, v.r25].map((x, i) => (
+                            <td key={i}>{fmt(x)}</td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <th>
+                            Concatenata <small>kV</small>
+                          </th>
+                          {[v.r9, v.r11, v.r13].map((x, i) => (
+                            <td key={i}>
+                              <small>{["U12", "U23", "U31"][i]}</small>
+                              {fmt(x)}
+                            </td>
+                          ))}
+                        </tr>
+                      </tbody>
+                    </table>
+                    <Row label="Fattore di potenza" value={fmt(v.r7)} />
+                    <div className="cci-energy">
+                      <div>
+                        Energia prelevata<b>{fmt(v.r29, "MWh")}</b>
+                      </div>
+                      <div>
+                        Energia immessa<b>{fmt(v.r31, "MWh")}</b>
+                      </div>
+                    </div>
+                  </Panel>
+                  <Panel
+                    icon="signal"
+                    title="Comunicazioni e stati"
+                    extra={
+                      data.valid_at ? (
+                        <Pill tone={active ? "amber" : "quiet"}>
+                          {active === 1 ? "1 anomalia" : active + " anomalie"}
+                        </Pill>
+                      ) : null
+                    }
+                  >
+                    {[
+                      "Server IEC 61850",
+                      "Comunicazione DSO",
+                      "Sincronizzazione oraria",
+                      "Acquisizione misure al PdC",
+                      "Acquisizione segnali al PdC",
+                      "Comunicazione con impianto",
+                      "Dispositivo generale",
+                    ].map((name, i) => (
+                      <Signal
+                        key={name}
+                        name={name}
+                        value={v["d" + (i + 1)]}
+                        on={i === 6 ? "Chiuso" : i === 0 ? "Attivo" : "OK"}
+                        off={
+                          i === 6 ? "Aperto" : i === 0 ? "Inattivo" : "Anomalia"
+                        }
+                        diagnostic={i > 0 && i < 6}
+                        live={live}
+                      />
+                    ))}
+                  </Panel>
+                </div>
+                {!!data.alarms.length && (
+                  <div className="cci-events" role="status">
+                    {[...data.alarms]
+                      .sort((a, b) => Number(b.active) - Number(a.active))
+                      .map((a) => (
+                        <div
+                          className={a.active ? "cci-notice" : "cci-clear"}
+                          key={a.id}
+                        >
+                          <Icon name={a.active ? "alert" : "clock"} />
+                          <div>
+                            <b>{alarmName(a.description)}</b> ·{" "}
+                            {a.active
+                              ? live
+                                ? "Anomalia attiva"
+                                : "Ultimo stato anomalo"
+                              : "Rientrata"}
+                            <div>
+                              Dal {date(a.since)}
+                              {a.cleared ? " al " + date(a.cleared) : ""} ·{" "}
+                              {duration(a.since, a.cleared ?? data.valid_at)}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+                <div className="cci-pair">
+                  <Panel title="Regolazione CCI" icon="adjust">
+                    <div className="cci-targets">
+                      {["P", "Q"].map((axis, i) => (
+                        <div key={axis}>
+                          <Signal
+                            name={"Setpoint " + axis}
+                            value={i ? v.d11 : v.d10}
+                            on="Operativa"
+                            off="Non operativa"
+                            live={live}
+                          />
+                          <strong>{fmt(i ? v.r37 : v.r33, "%")}</strong> ·{" "}
+                          {i ? fmt(v.r39, "kVAr") : fmt(v.r35, "kW")}
+                        </div>
+                      ))}
+                    </div>
+                    {Object.entries(data.inputs)
+                      .filter(([a]) => Number(a) >= 12)
+                      .map(([a, l]) => (
+                        <Signal
+                          key={a}
+                          name={l
+                            .replace(/ - ATTIVA$/i, "")
+                            .replace(
+                              /^(PF[23]) - ([^-]+?) ?- (.+)$/,
+                              "$1 · $3 ($2)",
+                            )}
+                          value={v["d" + a]}
+                          on="Attiva"
+                          off="Inattiva"
+                          live={live}
+                        />
+                      ))}
+                  </Panel>
+                  <Panel title="Confronto con gli inverter" icon="compare">
+                    <Row label="Potenza al PdC" value={fmt(p, "kW")} />
+                    <Row label="Potenza inverter" value={fmt(inv, "kW")} />
+                    <Row
+                      label="Differenza PdC − inverter"
+                      value={
+                        live &&
+                        v.d4 &&
+                        typeof p === "number" &&
+                        inv != null &&
+                        comparable
+                          ? fmt(p - inv, "kW")
+                          : "Non determinabile"
+                      }
+                    />
+                    <p>
+                      Campione inverter meno recente ·{" "}
+                      {date(summary?.oldest_power_at)}
+                      <br />
+                      Perdite, autoconsumi e segno al PdC possono influire sulla
+                      differenza.
+                    </p>
+                    <Row
+                      label="Riferimento Guardian"
+                      value={fmt(fleet?.active_power_limit_percent, "%")}
+                    />
+                    <Row
+                      label="Distribuito agli inverter"
+                      value={fmt(c?.written_percent, "%")}
+                    />
+                    <Row
+                      label="Inverter allineati"
+                      value={
+                        c && c.eligible_devices
+                          ? c.aligned_devices + " / " + c.eligible_devices
+                          : "—"
+                      }
+                    />
+                    <Row
+                      label="Errori di comando"
+                      value={c?.eligible_devices ? fmt(c.error_devices) : "—"}
+                    />
+                    <p>
+                      Origine · {fleet?.updated_source ?? "—"} ·{" "}
+                      {date(fleet?.updated_at)}
+                      <br />
+                      Ultima scrittura · {date(c?.last_write_at)}
+                      <br />
+                      Ultima conferma · {date(c?.last_confirmation_at)}
+                    </p>
+                  </Panel>
+                </div>
+              </>
+            )}
           </div>
-          {data.error && <p>{data.error}</p>}
-          {data.storage_error && <p>{data.storage_error}</p>}
-          {!live && (
-            <p>
-              {data.valid_at
-                ? "Ultimo stato noto. Rientri e durate non verificabili durante l’interruzione."
-                : "Nessun dato attuale disponibile."}
-            </p>
-          )}
-          <h3>Allarmi e diagnostica</h3>
-          <p>
-            Un segnale OK a falso indica un’anomalia. La mappa non specifica
-            severità o allarmi dedicati.
-          </p>
-          {data.alarms.map((a) => (
-            <Row
-              key={a.id}
-              label={a.description + " · No dal " + date(a.since)}
-              value={
-                (a.active ? "Attiva" : "Rientro " + date(a.cleared)) +
-                " · " +
-                Math.max(
-                  0,
-                  Math.round(
-                    (Date.parse(a.cleared ?? data.valid_at!) -
-                      Date.parse(a.since)) /
-                      1000,
-                  ),
-                ) +
-                " s"
-              }
-            />
-          ))}
-          <h3>Confronto con gli inverter</h3>
-          <Row label="Potenza al PDC" value={fmt(p, "kW")} />
-          <Row
-            label={
-              "Inverter · campione meno recente " +
-              date(summary?.oldest_power_at)
-            }
-            value={fmt(inv, "kW")}
-          />
-          <Row
-            label="PDC − inverter (indicativo)"
-            value={
-              live && v.d4 && typeof p === "number" && inv != null && comparable
-                ? fmt(p - inv, "kW")
-                : "Non determinabile"
-            }
-          />
-          <Row label="Setpoint CCI" value={fmt(v.r33, "%")} />
-          <Row
-            label={
-              "Riferimento Guardian · " +
-              (fleet?.updated_source ?? "—") +
-              " · " +
-              date(fleet?.updated_at)
-            }
-            value={fmt(fleet?.active_power_limit_percent, "%")}
-          />
-          <Row
-            label={"Distribuito · " + date(c?.last_write_at)}
-            value={fmt(c?.written_percent, "%")}
-          />
-          <Row
-            label={"Inverter allineati · " + date(c?.last_confirmation_at)}
-            value={
-              c
-                ? c.aligned_devices +
-                  " / " +
-                  c.eligible_devices +
-                  " · " +
-                  c.error_devices +
-                  " errori"
-                : "—"
-            }
-          />
-          <p>
-            Campioni non sincronizzati. Perdite, autoconsumi e segno al punto di
-            connessione possono incidere sul confronto. Nessuna correzione
-            automatica.
-          </p>
-          {["Misure elettriche", "Regolazione", "Comunicazioni e stati"].map(
-            (title, i) => (
-              <details key={title}>
-                <summary>{title}</summary>
-                {data.registers
-                  .filter(([a]) =>
-                    i === 0 ? a > 0 && a < 33 : i === 1 ? a >= 33 : a === 0,
-                  )
-                  .map(([a, l, u]) => (
-                    <Row
-                      key={a}
-                      label={l.replace(
-                        "Energy meter punto di connessione - ",
-                        "",
-                      )}
-                      value={fmt(v["r" + a], u)}
-                    />
-                  ))}
-                {Object.entries(data.inputs)
-                  .filter(([a]) => (i === 1 ? +a >= 10 : i === 2 && +a < 10))
-                  .map(([a, l]) => (
-                    <Row
-                      key={a}
-                      label={"d" + a + " · " + l}
-                      value={fmt(v["d" + a])}
-                    />
-                  ))}
-              </details>
-            ),
-          )}
-          <details onToggle={(e) => expand(e.currentTarget.open)}>
-            <summary>Storico ed esportazione</summary>
-            {history && <History device={data.device_id} />}
-          </details>
         </Modal>
       )}
     </>
+  );
+}
+
+function alarmName(description: string) {
+  return description
+    .replace(/ OK$/, "")
+    .replace(/^DSO - Stato comunicazione/, "Comunicazione DSO");
+}
+function duration(start: string, end: string | null) {
+  if (!end) return "—";
+  const seconds = Math.max(
+    0,
+    Math.floor((Date.parse(end) - Date.parse(start)) / 1000),
+  );
+  return seconds < 60
+    ? seconds + " s"
+    : seconds < 3600
+      ? Math.floor(seconds / 60) + " min"
+      : Math.floor(seconds / 3600) +
+        " h " +
+        Math.floor((seconds % 3600) / 60) +
+        " min";
+}
+function Panel({
+  title,
+  icon,
+  children,
+  extra,
+}: {
+  title: string;
+  icon: SymbolName;
+  children: ReactNode;
+  extra?: ReactNode;
+}) {
+  return (
+    <section className="cci-panel">
+      <div className="cci-heading">
+        <Icon name={icon} />
+        <h3>{title}</h3>
+        {extra}
+      </div>
+      {children}
+    </section>
+  );
+}
+function Metric({
+  icon,
+  title,
+  value,
+  unit,
+}: {
+  icon: SymbolName;
+  title: string;
+  value: Values[string];
+  unit: string;
+}) {
+  return (
+    <div className="cci-metric">
+      <div>
+        <Icon name={icon} />
+        {title}
+      </div>
+      <strong>{fmt(value)}</strong>
+      {value != null && <small>{unit}</small>}
+    </div>
+  );
+}
+function Pill({
+  tone,
+  children,
+}: {
+  tone: "green" | "amber" | "quiet" | "blue";
+  children: ReactNode;
+}) {
+  return (
+    <span className="cci-pill" data-tone={tone}>
+      {children}
+    </span>
+  );
+}
+function Signal({
+  name,
+  value,
+  on,
+  off,
+  diagnostic = false,
+  live,
+}: {
+  name: string;
+  value: Values[string];
+  on: string;
+  off: string;
+  diagnostic?: boolean;
+  live: boolean;
+}) {
+  return (
+    <div className="cci-row">
+      <span>{name}</span>
+      <Pill
+        tone={
+          !live || value == null
+            ? "quiet"
+            : value
+              ? diagnostic
+                ? "green"
+                : "blue"
+              : diagnostic
+                ? "amber"
+                : "quiet"
+        }
+      >
+        {value == null ? "—" : value ? on : off}
+      </Pill>
+    </div>
   );
 }
