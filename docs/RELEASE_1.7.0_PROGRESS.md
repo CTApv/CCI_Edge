@@ -1,4 +1,4 @@
-# Milestone CCI · v1.7.0-alpha.2 · 13 dicembre 2026
+# Milestone CCI · v1.7.0-alpha.3 · 13 dicembre 2026
 
 Implementazione integrata su v1.6.18. Collaudo parziale in lettura su impianti. Nessun aggiornamento in produzione o scrittura Modbus. La versione di sviluppo è impostata nell'esempio backend e nel collaudo locale tramite PV_EDGE_MANAGER_VERSION. Restano invariati i metadati delle immagini esistenti.
 
@@ -33,6 +33,12 @@ Con un simulatore in un secondo contenitore senza rete esterna, la sequenza onli
 La panoramica mostra potenze e frequenza, misure per fase, stati, anomalie, regolazione e confronto con gli inverter senza sezioni richiudibili. Lo storico carica fino a 120 campioni soltanto all'apertura e filtra la sorgente corrente. Chiudendo la vista si interrompe la richiesta ancora in corso e si rilascia lo stato della tabella. Rimosso il download JSON lato browser. Conservazione SQLite e API invariate.
 
 Verifica locale con Chrome e simulatore, dati di esempio per la panoramica e 120 campioni sintetici per i grafici. Controllati configurazione, test, salvataggio, tre modalità della dashboard, perdita di comunicazione, assenza di esportazione e larghezze da 320 a 1440 px. Nessun aggiornamento in campo per questa revisione.
+
+## Interfaccia di alpha.3
+
+Terza card CCI in modalità Operatore. Il verde indica la connessione attiva, la campanella conta le segnalazioni e i dettagli appaiono in apertura del popup. In Lite e Pro resta il pulsante compatto. Il modulo suggerisce 10.56.69.1 quando manca un IP salvato. Nessuna attivazione automatica.
+
+Prove locali con simulatore e Chrome da 320 a 1920 px. Verificati stato online con anomalia, perdita di connessione, rientro, IP iniziale e conservazione di un indirizzo personalizzato.
 
 ## Checklist prima del rilascio stabile
 

@@ -1,6 +1,6 @@
 # PV Guardian v1.7.0
 
-## Milestone 1 · v1.7.0-alpha.2
+## Milestone 1 · v1.7.0-alpha.3
 
 Monitorare un CCI per Edge tramite Modbus TCP in sola lettura. Il servizio parte disabilitato. Preservare server slave Guardian, inverter, HSM, comandi, matrici e preferenze. Mostrare separatamente controllo, comunicazione, regolazione e condizioni diagnostiche. Configurazione e test dal Centro configurazione, supervisione in Lite, Operatore e Pro, storico limitato e API additive.
 
