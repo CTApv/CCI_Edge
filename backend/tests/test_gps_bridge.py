@@ -3,12 +3,15 @@ import socket
 import socketserver
 import os
 import threading
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 from app.services import gps_bridge as gps
+from app.config import settings
 
 FIX = b'{"class":"TPV","mode":3,"lat":36.847002333,"lon":14.501458167}\r\n'
 
@@ -33,6 +36,7 @@ class LifecycleTests(unittest.TestCase):
     @patch.dict(os.environ, {}, clear=True)
     def test_backend_lifecycle(self):
         bridge = gps.GPSBridge()
+        bridge.config = gps.GPSConfig()
         with patch.object(gps, "Bridge") as factory:
             bridge.start()
             factory.assert_not_called()
@@ -48,8 +52,50 @@ class LifecycleTests(unittest.TestCase):
     @patch.dict(os.environ, {"PV_EDGE_MANAGER_GPS_IP": "0.0.0.0"}, clear=True)
     def test_invalid_bind_does_not_start_listener(self):
         with patch.object(gps, "Bridge") as factory, self.assertLogs(gps.logger, "ERROR"):
-            gps.GPSBridge().start()
+            bridge = gps.GPSBridge()
+            bridge.config = gps.GPSConfig()
+            bridge.start()
             factory.assert_not_called()
+
+
+class SettingsTests(unittest.TestCase):
+    @patch.dict(os.environ, {"PV_EDGE_MANAGER_GPS_IP": "100.119.142.49"}, clear=True)
+    def test_validation(self):
+        for bad in (dict(ip="localhost"), dict(ip="127.0.0.1"), dict(ip="169.254.169.254"),
+                    dict(port=0), dict(port=65536), dict(control_room="10.0.0.1"),
+                    dict(control_room="100.119.142.49")):
+            with self.assertRaises(ValueError):
+                gps.GPSConfig(**bad)
+
+    @patch.dict(os.environ, {}, clear=True)
+    def test_settings_survive_restart_and_test_uses_saved_address(self):
+        with TemporaryDirectory() as tmp, patch.object(settings, "database_path", Path(tmp)/"edge.db"):
+            bridge = gps.GPSBridge()
+            bridge.initialize()
+            self.assertTrue(bridge.config.enabled)
+            self.assertFalse(bridge.snapshot()["running"])
+            bridge.update(gps.GPSConfig(enabled=False))
+            with self.assertRaises(RuntimeError):
+                bridge.test()
+            cfg = gps.GPSConfig(ip="192.168.10.2", port=3123, control_room="100.120.132.33")
+            bridge.update(cfg)
+            new = gps.GPSBridge()
+            new.initialize()
+            self.assertEqual(new.config, cfg)
+            with patch.object(gps, "read_fix", return_value="1, 2") as read:
+                self.assertEqual(new.test(), (200, "1, 2"))
+                self.assertEqual(read.call_args.args[0], (cfg.ip, cfg.port))
+
+    @patch.dict(os.environ, {"PV_EDGE_MANAGER_GPS_IP": "100.119.142.49"}, clear=True)
+    def test_switch_updates_access_and_disables_listener(self):
+        with TemporaryDirectory() as tmp, patch.object(settings, "database_path", Path(tmp)/"edge.db"), patch.object(gps, "Bridge") as factory:
+            bridge = gps.GPSBridge()
+            bridge.initialize()
+            self.assertIs(factory.return_value.gps_lock, bridge.gps_lock)
+            bridge.update(gps.GPSConfig(control_room="100.120.132.33"))
+            self.assertEqual(factory.call_args.args[1], "100.120.132.33")
+            self.assertFalse(bridge.update(gps.GPSConfig(enabled=False))["running"])
+            self.assertEqual(factory.return_value.server_close.call_count, 2)
 
 
 class Tests(unittest.TestCase):

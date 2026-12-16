@@ -1,0 +1,126 @@
+.gps-panel {
+  padding: 22px;
+}
+.gps-panel form {
+  display: grid;
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+}
+.gps-bar,
+.gps-test,
+.gps-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+.gps-bar,
+.gps-test {
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.gps-panel p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+.gps-panel [role="alert"] {
+  color: #ffcb81;
+}
+.gps-panel [data-online="true"] {
+  color: #70dfbf;
+}
+.gps-bar input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 44px;
+  height: 24px;
+  padding: 3px;
+  border: 0;
+  border-radius: 20px;
+  background: #425469;
+  cursor: pointer;
+  margin: 0;
+}
+.gps-bar input:before {
+  display: block;
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: white;
+  border-radius: 50%;
+}
+.gps-bar input[type="checkbox"]:checked {
+  background: #138674;
+}
+.gps-bar input:checked:before {
+  transform: translateX(20px);
+}
+.gps-fields {
+  display: grid;
+  grid-template-columns: 1fr 112px 1.25fr;
+  gap: 14px;
+}
+.gps-fields label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  align-content: end;
+}
+.gps-fields input {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: #edfaff;
+  background: #081726;
+  border: 1px solid #39556d;
+  border-radius: 8px;
+  padding: 10px;
+}
+.gps-panel button {
+  flex: none;
+}
+.gps-panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.gps-actions span {
+  color: var(--muted);
+}
+.operator-settings-card--dashboard .monitoring-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  align-self: start;
+}
+.monitoring-actions button.settings-toggle-button {
+  padding: 8px 4px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.monitoring-actions button.settings-toggle-button:last-child,
+.monitoring-actions p {
+  grid-column: 1/-1;
+}
+@media (max-width: 680px) {
+  .gps-panel {
+    padding: 12px;
+  }
+  .gps-fields {
+    grid-template-columns: 1fr 96px;
+  }
+  .gps-fields label:last-child {
+    grid-column: 1/-1;
+  }
+  .gps-test {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .gps-bar,
+  .gps-test {
+    padding: 12px;
+  }
+}

@@ -236,7 +236,7 @@ if [ "$(read_env_value PV_EDGE_MANAGER_COMPOSE_PROJECT | tr -d '\r')" = "pv-guar
   fi
 fi
 
-if ! compose_release config >/tmp/pv-guardian-compose-config.yml; then
+if ! compose_release config --quiet; then
   restore_compose_env
   exit 1
 fi

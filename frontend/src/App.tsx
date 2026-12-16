@@ -1,3 +1,4 @@
+import { GpsSettings } from "./components/Gps";
 import { Notifications } from "./components/Notifications";
 import { CciBadge, CciSettings, CciSummary } from "./components/Cci";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -2891,8 +2892,11 @@ function MonitoringSettingsCard() {
       </div>
       <strong>{section.title}</strong>
       <p className="operator-settings-card__description">{section.description}</p>
-      <CciSettings />
-      <Notifications />
+      <div className="monitoring-actions">
+        <CciSettings />
+        <GpsSettings />
+        <Notifications />
+      </div>
       <SettingsCardHint section="dashboard" />
     </article>
   );

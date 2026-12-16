@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes_sinvert_lab import router as sinvert_lab_router
 from app.api.routes_sinvert_ra1_lab import router as sinvert_ra1_lab_router
+from app.api.routes_gps import router as gps_router
 from app.api.routes_notifications import router as notifications_router
 from app.services.notification_center import center
 from app.services.gps_bridge import gps_bridge
@@ -41,7 +42,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     polling_engine.start()
     monitor.start()
     center.start()
-    gps_bridge.start()
+    gps_bridge.initialize()
     try:
         yield
     finally:
@@ -74,6 +75,7 @@ app.include_router(sinvert_lab_router)
 app.include_router(sinvert_ra1_lab_router)
 app.include_router(cci_router)
 app.include_router(notifications_router)
+app.include_router(gps_router)
 app.include_router(catalog_router)
 app.include_router(commands_router)
 app.include_router(fleet_control_router)
