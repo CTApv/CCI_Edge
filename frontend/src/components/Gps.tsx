@@ -110,7 +110,7 @@ function GpsPanel({ close }: { close: () => void }) {
                 <b>Posizione GPS</b>
                 <p data-online={saved.config.enabled}>
                   {saved.config.enabled
-                    ? "Lettura su richiesta tramite API Edge"
+                    ? "GPSD o NMEA su richiesta"
                     : "Disattivata"}
                 </p>
               </div>
@@ -134,7 +134,7 @@ function GpsPanel({ close }: { close: () => void }) {
                 />
               </label>
               <label>
-                Porta GPSD
+                Porta TCP
                 <input
                   required
                   disabled={!!busy}
@@ -151,9 +151,9 @@ function GpsPanel({ close }: { close: () => void }) {
                 <b>Antenna</b>
                 <p>
                   {busy === "test"
-                    ? "Acquisizione in corsoâ€¦"
+                    ? "Acquisizione in corso…"
                     : fix
-                      ? "Fix valido Â· " + fix.latitude + ", " + fix.longitude
+                      ? "Fix valido · " + fix.latitude + ", " + fix.longitude
                       : !draft.enabled
                         ? "GPS disattivato nella configurazione selezionata."
                         : dirty
@@ -179,12 +179,12 @@ function GpsPanel({ close }: { close: () => void }) {
                 type="submit"
                 disabled={!dirty || !!busy}
               >
-                {busy === "save" ? "Salvataggioâ€¦" : "Salva"}
+                {busy === "save" ? "Salvataggio…" : "Salva"}
               </button>
             </div>
           </form>
         ) : (
-          !error && "Caricamentoâ€¦"
+          !error && "Caricamento…"
         )}
         {error && <p role="alert">{error}</p>}
       </div>

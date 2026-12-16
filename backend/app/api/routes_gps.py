@@ -10,7 +10,7 @@ from app.services.gps_bridge import GPSConfig, gps_bridge
 def local_ui(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
     if request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
-        raise HTTPException(403, "Richiesta da unâ€™altra origine")
+        raise HTTPException(403, "Richiesta da un’altra origine")
 
 
 router = APIRouter(prefix="/api/gps", dependencies=[Depends(local_ui)])

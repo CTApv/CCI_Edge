@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 import socket
 import socketserver
 import threading
@@ -114,7 +114,48 @@ class Tests(unittest.TestCase):
         self.assertTrue(closed.wait(1))
         self.source.stream = lambda conn: conn.sendall(b'{"class":"TPV","lat":-90,"lon":180}\n')
         self.assertEqual(self.get(), (200, "-90, 180"))
-        self.assertEqual(self.source.requests, [b'?WATCH={"enable":true,"json":true}\n'] * 2)
+        self.assertEqual(self.source.requests, [b'?WATCH={"enable":true,"json":true,"nmea":true};\n'] * 2)
+
+    @staticmethod
+    def sentence(body):
+        checksum = 0
+        for c in body.encode():
+            checksum ^= c
+        return f"${body}*{checksum:02X}\r\n".encode()
+
+    def test_nmea_live_fragment_and_recovery(self):
+        stamp = datetime.now(timezone.utc)
+        valid = self.sentence(f"GNRMC,{stamp:%H%M%S}.00,A,4230.000,S,01115.000,W,0,0,{stamp:%d%m%y},,,A")
+        def stream(conn):
+            conn.sendall(valid.replace(b"4230", b"4130") + valid[:15])
+            time.sleep(.02)
+            conn.sendall(valid[15:])
+        self.source.stream = stream
+        self.assertEqual(self.get(), (200, "-42.5, -11.25"))
+
+    def test_nmea_checksum_quality_date_and_midnight(self):
+        now = datetime(2026, 12, 16, 0, 0, 12, tzinfo=timezone.utc)
+        gga = "GPGGA,235956,4100.000,N,01530.000,E,1,09,1,10,M,1,M,,"
+        rmc = "GNRMC,000004,A,4100.000,N,01530.000,E,0,0,161226,,,A"
+        for text in (gga, rmc):
+            self.assertEqual(gps.coordinates(self.sentence(text), now=now), "41.0, 15.5")
+        for text in (gga.replace(",1,09", ",0,09"), gga.replace("235956", "231000"),
+                     gga.replace("4100", "4160"), gga.replace("01530", "18001"),
+                     rmc.replace("161226", "151226"), rmc.replace(",A,", ",V,"),
+                     rmc.replace(",N,", ",W,"), rmc[:-1]+"N", "GNRMC,000000"):
+            self.assertIsNone(gps.coordinates(self.sentence(text), now=now), text)
+        self.assertIsNone(gps.coordinates(b"$"+gga.encode(), now=now))
+        for stamp in ("2026-12-15T21:00:00Z", "invalid", None):
+            data = dict(json.loads(FIX), time=stamp)
+            self.assertIsNone(gps.coordinates(json.dumps(data).encode(), now=now))
+
+    def test_refused_and_timeout_are_distinct(self):
+        with patch.object(gps.socket, "socket") as factory:
+            conn = factory.return_value.__enter__.return_value
+            conn.connect.side_effect = ConnectionRefusedError()
+            self.assertIn("rifiutata", self.get()[1])
+            conn.connect.side_effect = TimeoutError()
+            self.assertIn("scaduta", self.get()[1])
 
     def test_invalid_fixes(self):
         for line in (b'null', b'[]', b'\xff', b'{"class":"SKY","lat":1,"lon":2}',
