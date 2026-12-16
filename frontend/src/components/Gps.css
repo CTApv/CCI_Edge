@@ -60,7 +60,7 @@
 }
 .gps-fields {
   display: grid;
-  grid-template-columns: 1fr 112px 1.25fr;
+  grid-template-columns: 1fr 130px;
   gap: 14px;
 }
 .gps-fields label {
@@ -111,9 +111,6 @@
   }
   .gps-fields {
     grid-template-columns: 1fr 96px;
-  }
-  .gps-fields label:last-child {
-    grid-column: 1/-1;
   }
   .gps-test {
     align-items: stretch;

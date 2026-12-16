@@ -7,13 +7,9 @@ type Config = {
   enabled: boolean;
   ip: string;
   port: number;
-  control_room: string;
 };
 type Snapshot = {
   config: Config;
-  edge_ip: string | null;
-  running: boolean;
-  error: string | null;
 };
 type Fix = { latitude: string; longitude: string };
 
@@ -111,14 +107,11 @@ function GpsPanel({ close }: { close: () => void }) {
           >
             <section className="gps-bar">
               <div>
-                <b>Condivisione con la Control Room</b>
-                <p data-online={saved.running}>
-                  {!saved.config.enabled
-                    ? "Disattivata"
-                    : saved.running
-                      ? "Servizio attivo · " + saved.edge_ip + ":5000"
-                      : saved.error ||
-                        "IP Tailscale non configurato nel deploy"}
+                <b>Posizione GPS</b>
+                <p data-online={saved.config.enabled}>
+                  {saved.config.enabled
+                    ? "Lettura su richiesta tramite API Edge"
+                    : "Disattivata"}
                 </p>
               </div>
               <input
@@ -152,26 +145,15 @@ function GpsPanel({ close }: { close: () => void }) {
                   onChange={(e) => change({ port: Number(e.target.value) })}
                 />
               </label>
-              <label>
-                IP Tailscale della Control Room
-                <input
-                  required
-                  disabled={!!busy}
-                  value={draft.control_room}
-                  onChange={(e) =>
-                    change({ control_room: e.target.value.trim() })
-                  }
-                />
-              </label>
             </div>
             <section className="gps-test">
               <div>
                 <b>Antenna</b>
                 <p>
                   {busy === "test"
-                    ? "Acquisizione in corso…"
+                    ? "Acquisizione in corsoâ€¦"
                     : fix
-                      ? "Fix valido · " + fix.latitude + ", " + fix.longitude
+                      ? "Fix valido Â· " + fix.latitude + ", " + fix.longitude
                       : !draft.enabled
                         ? "GPS disattivato nella configurazione selezionata."
                         : dirty
@@ -197,12 +179,12 @@ function GpsPanel({ close }: { close: () => void }) {
                 type="submit"
                 disabled={!dirty || !!busy}
               >
-                {busy === "save" ? "Salvataggio…" : "Salva"}
+                {busy === "save" ? "Salvataggioâ€¦" : "Salva"}
               </button>
             </div>
           </form>
         ) : (
-          !error && "Caricamento…"
+          !error && "Caricamentoâ€¦"
         )}
         {error && <p role="alert">{error}</p>}
       </div>

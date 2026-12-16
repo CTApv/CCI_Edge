@@ -1,7 +1,7 @@
-import http.client
+import json
+from datetime import datetime
 import socket
 import socketserver
-import os
 import threading
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,6 +12,9 @@ from unittest.mock import patch
 
 from app.services import gps_bridge as gps
 from app.config import settings
+from app.api import routes_gps
+from app.database import get_connection
+from fastapi import HTTPException
 
 FIX = b'{"class":"TPV","mode":3,"lat":36.847002333,"lon":14.501458167}\r\n'
 
@@ -32,70 +35,49 @@ class Antenna(socketserver.BaseRequestHandler):
             pass
 
 
-class LifecycleTests(unittest.TestCase):
-    @patch.dict(os.environ, {}, clear=True)
-    def test_backend_lifecycle(self):
-        bridge = gps.GPSBridge()
-        bridge.config = gps.GPSConfig()
-        with patch.object(gps, "Bridge") as factory:
-            bridge.start()
-            factory.assert_not_called()
-            os.environ["PV_EDGE_MANAGER_GPS_IP"] = "100.100.100.10"
-            bridge.start()
-            bridge.start()
-            factory.assert_called_once_with(("0.0.0.0", 5000), "100.120.132.11")
-            bridge.stop()
-            bridge.stop()
-            factory.return_value.shutdown.assert_called_once()
-            factory.return_value.server_close.assert_called_once()
-
-    @patch.dict(os.environ, {"PV_EDGE_MANAGER_GPS_IP": "0.0.0.0"}, clear=True)
-    def test_invalid_bind_does_not_start_listener(self):
-        with patch.object(gps, "Bridge") as factory, self.assertLogs(gps.logger, "ERROR"):
-            bridge = gps.GPSBridge()
-            bridge.config = gps.GPSConfig()
-            bridge.start()
-            factory.assert_not_called()
-
-
 class SettingsTests(unittest.TestCase):
-    @patch.dict(os.environ, {"PV_EDGE_MANAGER_GPS_IP": "100.119.142.49"}, clear=True)
     def test_validation(self):
         for bad in (dict(ip="localhost"), dict(ip="127.0.0.1"), dict(ip="169.254.169.254"),
-                    dict(port=0), dict(port=65536), dict(control_room="10.0.0.1"),
-                    dict(control_room="100.119.142.49")):
+                    dict(port=0), dict(port=65536)):
             with self.assertRaises(ValueError):
                 gps.GPSConfig(**bad)
 
-    @patch.dict(os.environ, {}, clear=True)
-    def test_settings_survive_restart_and_test_uses_saved_address(self):
+    def test_legacy_config_and_restart(self):
         with TemporaryDirectory() as tmp, patch.object(settings, "database_path", Path(tmp)/"edge.db"):
             bridge = gps.GPSBridge()
             bridge.initialize()
             self.assertTrue(bridge.config.enabled)
-            self.assertFalse(bridge.snapshot()["running"])
-            bridge.update(gps.GPSConfig(enabled=False))
-            with self.assertRaises(RuntimeError):
-                bridge.test()
-            cfg = gps.GPSConfig(ip="192.168.10.2", port=3123, control_room="100.120.132.33")
-            bridge.update(cfg)
+            legacy = dict(ip="192.168.10.2", port=3123, enabled=False, control_room="100.120.132.33")
+            with get_connection() as db:
+                db.execute("INSERT INTO gps_config VALUES(1,?)", (json.dumps(legacy),))
+            bridge.initialize()
+            legacy.pop("control_room")
+            self.assertEqual(bridge.snapshot()["config"], legacy)
+            self.assertEqual(bridge.acquire()[0], 409)
+            bridge.update(gps.GPSConfig(**dict(legacy, enabled=True)))
             new = gps.GPSBridge()
             new.initialize()
-            self.assertEqual(new.config, cfg)
             with patch.object(gps, "read_fix", return_value="1, 2") as read:
-                self.assertEqual(new.test(), (200, "1, 2"))
-                self.assertEqual(read.call_args.args[0], (cfg.ip, cfg.port))
+                self.assertEqual(new.acquire(), (200, "1, 2"))
+                self.assertEqual(read.call_args.args[0], ("192.168.10.2", 3123))
 
-    @patch.dict(os.environ, {"PV_EDGE_MANAGER_GPS_IP": "100.119.142.49"}, clear=True)
-    def test_switch_updates_access_and_disables_listener(self):
-        with TemporaryDirectory() as tmp, patch.object(settings, "database_path", Path(tmp)/"edge.db"), patch.object(gps, "Bridge") as factory:
-            bridge = gps.GPSBridge()
-            bridge.initialize()
-            self.assertIs(factory.return_value.gps_lock, bridge.gps_lock)
-            bridge.update(gps.GPSConfig(control_room="100.120.132.33"))
-            self.assertEqual(factory.call_args.args[1], "100.120.132.33")
-            self.assertFalse(bridge.update(gps.GPSConfig(enabled=False))["running"])
-            self.assertEqual(factory.return_value.server_close.call_count, 2)
+    def test_position_contract(self):
+        with patch.object(routes_gps.gps_bridge, "acquire", return_value=(200, "0, -123.125")):
+            result = routes_gps.gps_position()
+            self.assertEqual(result["status"], "ok")
+            self.assertEqual(result["latitude"], 0.0)
+            self.assertEqual(result["longitude"], -123.125)
+            self.assertTrue(result["timestamp"].endswith("Z"))
+            datetime.fromisoformat(result["timestamp"])
+            self.assertEqual(routes_gps.gps_test(), {"latitude": "0", "longitude": "-123.125"})
+
+    def test_errors_without_coordinates(self):
+        for status in (409, 503, 504):
+            with patch.object(routes_gps.gps_bridge, "acquire", return_value=(status, "failed")):
+                with self.assertRaises(HTTPException) as exc:
+                    routes_gps.gps_position()
+                self.assertEqual(exc.exception.status_code, status)
+                self.assertEqual(exc.exception.headers["Cache-Control"], "no-store")
 
 
 class Tests(unittest.TestCase):
@@ -111,19 +93,11 @@ class Tests(unittest.TestCase):
         self.source.daemon_threads = True
         self.source.requests = []
         self.source.stream = lambda conn: conn.sendall(FIX)
-        self.http = self.start(gps.Bridge(("127.0.0.1", 0), "127.0.0.1",
-                                          self.source.server_address))
+        self.address = self.source.server_address
+        self.lock = threading.Lock()
 
-    def get(self, path="/posizione"):
-        client = http.client.HTTPConnection(*self.http.server_address, timeout=7)
-        try:
-            client.request("GET", path)
-            response = client.getresponse()
-            self.assertEqual(response.getheader("Content-Type"), "text/plain; charset=utf-8")
-            self.assertEqual(response.getheader("Cache-Control"), "no-store")
-            return response.status, response.read().decode()
-        finally:
-            client.close()
+    def get(self):
+        return gps.position(self.address, self.lock)
 
     def test_fragmented_first_fix_closes_immediately(self):
         closed = threading.Event()
@@ -148,16 +122,6 @@ class Tests(unittest.TestCase):
                      b'{"class":"TPV","lat":true,"lon":1}', b'{"class":"TPV","lat":"2","lon":1}',
                      b'{"class":"TPV","lat":1,"lon":2,"mode":1}'):
             self.assertIsNone(gps.coordinates(line))
-
-    def test_restricted_access(self):
-        self.assertEqual(self.get("/other")[0], 404)
-        self.http.control_room = "100.120.132.11"
-        with self.assertRaises((OSError, http.client.RemoteDisconnected)):
-            self.get()
-        self.assertFalse(self.source.requests)
-        for ip in ("0.0.0.0", "127.0.0.1", "10.0.0.1", "100.128.0.1"):
-            with self.assertRaises(ValueError):
-                gps.tailnet_ip(ip)
 
     def test_total_deadline_even_with_continuous_data(self):
         def stream(conn):
@@ -189,7 +153,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.get()[0], 504)
         with socket.socket() as unused:
             unused.bind(("127.0.0.1", 0))
-            self.http.antenna = unused.getsockname()
+            self.address = unused.getsockname()
             self.assertEqual(self.get()[0], 504)
 
     def test_connection_budget(self):
@@ -200,7 +164,7 @@ class Tests(unittest.TestCase):
             conn.settimeout.assert_called_once_with(3.0)
 
     def test_busy_antenna_does_not_open_a_second_socket(self):
-        with patch.object(gps, "BUDGET", .15), self.http.gps_lock:
+        with patch.object(gps, "BUDGET", .15), self.lock:
             self.assertEqual(self.get()[0], 504)
             self.assertFalse(self.source.requests)
 

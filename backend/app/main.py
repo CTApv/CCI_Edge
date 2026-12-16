@@ -50,7 +50,6 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         from app.services.sinvert_ra1_lab_service import sinvert_ra1_lab_service
         sinvert_ra1_lab_service.stop_all()
         sinvert_native_service.stop_all()
-        gps_bridge.stop()
         center.stop()
         monitor.stop()
         polling_engine.stop()
