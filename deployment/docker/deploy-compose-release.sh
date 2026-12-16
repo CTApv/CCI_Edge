@@ -224,6 +224,18 @@ if [ -n "$RELEASE_VERSION" ]; then
   upsert_env_value PV_EDGE_MANAGER_VERSION "$RELEASE_VERSION"
 fi
 
+# Only the host sees tailscale0. Never publish GPS on all host interfaces.
+if [ "$(read_env_value PV_EDGE_MANAGER_COMPOSE_PROJECT | tr -d '\r')" = "pv-guardian-edge" ]; then
+  gps_ip="$(ip -4 -o addr show dev tailscale0 2>/dev/null | awk '$3 == "inet" {split($4,a,"/"); split(a[1],b,"."); if (b[1]==100 && b[2]>=64 && b[2]<=127) {print a[1]; exit}}')"
+  if [ "$(read_env_value PV_EDGE_MANAGER_GPS_IP || true)" != "$gps_ip" ]; then
+    backup_compose_env
+    upsert_env_value PV_EDGE_MANAGER_GPS_IP "$gps_ip"
+  fi
+  if [ -z "$gps_ip" ]; then
+    echo "GPS disabled: no Tailscale IPv4 on tailscale0." >&2
+  fi
+fi
+
 if ! compose_release config >/tmp/pv-guardian-compose-config.yml; then
   restore_compose_env
   exit 1

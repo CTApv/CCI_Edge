@@ -1,15 +1,15 @@
-"""PV Guardian on-demand GPSD bridge. Python 3.7+, Linux, standard library only."""
+"""PV Guardian on-demand GPSD bridge. Runs inside the backend process."""
 import ipaddress
 import json
 import os
 import socket
-import struct
+import logging
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ANTENNA = ("10.56.69.2", 2947)
-INTERFACE = b"tailscale0"
+logger = logging.getLogger(__name__)
 TAILNET = ipaddress.IPv4Network("100.64.0.0/10")
 WATCH = b'?WATCH={"enable":true,"json":true}\n'
 # Leave 100 ms of the five-second budget for returning the HTTP response.
@@ -103,19 +103,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Bridge(ThreadingHTTPServer):
-    def __init__(self, address, control_room, antenna=ANTENNA, interface=None):
+    def __init__(self, address, control_room, antenna=ANTENNA):
         self.control_room = control_room
         self.antenna = antenna
         self.gps_lock = threading.Lock()
-        super().__init__(address, Handler, bind_and_activate=False)
-        try:
-            if interface:
-                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, interface + b"\0")
-            self.server_bind()
-            self.server_activate()
-        except BaseException:
-            self.server_close()
-            raise
+        super().__init__(address, Handler)
 
     def verify_request(self, request, client_address):
         request.settimeout(5)
@@ -129,16 +121,39 @@ def tailnet_ip(value):
     return str(address)
 
 
-def local_address():
-    import fcntl
+class GPSBridge:
+    """One listener per Edge backend. Docker publishes only on the host tailnet IP."""
 
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        # Linux SIOCGIFADDR, sockaddr_in.sin_addr at bytes 20..23 of ifreq.
-        info = fcntl.ioctl(sock, 0x8915, struct.pack("256s", INTERFACE))
-    return tailnet_ip(socket.inet_ntoa(info[20:24]))
+    def __init__(self):
+        self.server = None
+        self.thread = None
+
+    def start(self):
+        ip = os.getenv("PV_EDGE_MANAGER_GPS_IP")
+        if not ip or self.server is not None:
+            return
+        try:
+            tailnet_ip(ip)
+            peer = tailnet_ip(os.getenv("PV_EDGE_MANAGER_GPS_CONTROL_ROOM_IP", "100.120.132.11"))
+            if peer == ip:
+                raise ValueError("Control Room and Edge must use different addresses")
+            server = Bridge(("0.0.0.0", 5000), peer)
+            thread = threading.Thread(target=server.serve_forever, name="gps-bridge", daemon=True)
+            try:
+                thread.start()
+            except RuntimeError:
+                server.server_close()
+                raise
+            self.server, self.thread = server, thread
+        except (ValueError, OSError, RuntimeError):
+            logger.exception("GPS bridge unavailable. Check Tailscale addresses and port 5000.")
+
+    def stop(self):
+        if self.server is not None:
+            self.server.shutdown()
+            self.server.server_close()
+            self.thread.join()
+            self.server = self.thread = None
 
 
-if __name__ == "__main__":
-    peer = tailnet_ip(os.environ["CONTROL_ROOM_IP"])
-    with Bridge((local_address(), 5000), peer, interface=INTERFACE) as server:
-        server.serve_forever()
+gps_bridge = GPSBridge()

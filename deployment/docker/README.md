@@ -2,6 +2,8 @@
 
 Questa cartella contiene la configurazione Docker/Compose per PV_GUARDIAN Edge.
 
+[Posizione GNSS via Tailscale nel backend Docker](GPS_BRIDGE.md)
+
 ## Modalita pilot
 
 Sul muletto `192.168.2.116` il pilot deve partire su porte alternative, lasciando attivi servizio legacy e nginx:

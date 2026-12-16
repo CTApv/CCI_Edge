@@ -8,6 +8,7 @@ from app.api.routes_sinvert_lab import router as sinvert_lab_router
 from app.api.routes_sinvert_ra1_lab import router as sinvert_ra1_lab_router
 from app.api.routes_notifications import router as notifications_router
 from app.services.notification_center import center
+from app.services.gps_bridge import gps_bridge
 from app.api.routes_cci import router as cci_router
 from app.services.cci_monitor import monitor
 from app.api.routes_catalog import router as catalog_router
@@ -40,6 +41,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     polling_engine.start()
     monitor.start()
     center.start()
+    gps_bridge.start()
     try:
         yield
     finally:
@@ -47,6 +49,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         from app.services.sinvert_ra1_lab_service import sinvert_ra1_lab_service
         sinvert_ra1_lab_service.stop_all()
         sinvert_native_service.stop_all()
+        gps_bridge.stop()
         center.stop()
         monitor.stop()
         polling_engine.stop()

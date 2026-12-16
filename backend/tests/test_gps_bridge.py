@@ -1,14 +1,14 @@
 import http.client
 import socket
 import socketserver
-import sys
+import os
 import threading
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
-import gps_bridge as gps
+from app.services import gps_bridge as gps
 
 FIX = b'{"class":"TPV","mode":3,"lat":36.847002333,"lon":14.501458167}\r\n'
 
@@ -29,6 +29,29 @@ class Antenna(socketserver.BaseRequestHandler):
             pass
 
 
+class LifecycleTests(unittest.TestCase):
+    @patch.dict(os.environ, {}, clear=True)
+    def test_backend_lifecycle(self):
+        bridge = gps.GPSBridge()
+        with patch.object(gps, "Bridge") as factory:
+            bridge.start()
+            factory.assert_not_called()
+            os.environ["PV_EDGE_MANAGER_GPS_IP"] = "100.100.100.10"
+            bridge.start()
+            bridge.start()
+            factory.assert_called_once_with(("0.0.0.0", 5000), "100.120.132.11")
+            bridge.stop()
+            bridge.stop()
+            factory.return_value.shutdown.assert_called_once()
+            factory.return_value.server_close.assert_called_once()
+
+    @patch.dict(os.environ, {"PV_EDGE_MANAGER_GPS_IP": "0.0.0.0"}, clear=True)
+    def test_invalid_bind_does_not_start_listener(self):
+        with patch.object(gps, "Bridge") as factory, self.assertLogs(gps.logger, "ERROR"):
+            gps.GPSBridge().start()
+            factory.assert_not_called()
+
+
 class Tests(unittest.TestCase):
     def start(self, server):
         thread = threading.Thread(target=server.serve_forever, args=(.02,), daemon=True)
@@ -43,8 +66,7 @@ class Tests(unittest.TestCase):
         self.source.requests = []
         self.source.stream = lambda conn: conn.sendall(FIX)
         self.http = self.start(gps.Bridge(("127.0.0.1", 0), "127.0.0.1",
-                                          self.source.server_address,
-                                          b"lo" if sys.platform.startswith("linux") else None))
+                                          self.source.server_address))
 
     def get(self, path="/posizione"):
         client = http.client.HTTPConnection(*self.http.server_address, timeout=7)
