@@ -124,10 +124,15 @@ class ActivePowerLimitReadbackResolver:
             resolved_unit=resolved_unit,
             resolved_max_value=resolved_max_value,
         )
+        tolerance = resolution.telemetry_point.protocol_meta.get("readback_tolerance_pct")
+        if tolerance is not None:
+            # Compare the engineering value before display rounding to one decimal.
+            observed_percent = (min(observed_value, 100.) if observed_unit == "%"
+                                and 0 <= observed_value <= 100 + 1e-8 else None)
         confirmed = (
             observed_percent is not None
             and getattr(observed_item, "quality", "valid") == "valid"
-            and abs(observed_percent - desired_percent) <= 1.0
+            and abs(observed_percent - desired_percent) <= (float(tolerance) if tolerance is not None else 1.0)
         )
         enabled_key = resolution.telemetry_point.protocol_meta.get("readback_enabled_key")
         if isinstance(enabled_key, str):

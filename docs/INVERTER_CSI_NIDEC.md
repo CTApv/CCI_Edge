@@ -2,22 +2,29 @@
 
 La famiglia visualizzata nei selettori proviene da `GET /api/catalog/models`, campo `family`. Per identificare un profilo continuare a usare marca, modello e protocollo. Le varianti con mappa comune restano selezionabili singolarmente.
 
-## Profili di sola lettura
+## Comando CCI e verifica
 
-Indirizzi nella tabella in formato PDU, a partire da zero. Tutti i profili richiedono riscontro sul campo.
+I profili seguenti usano il percorso di regolazione della flotta. Il valore richiesto rappresenta la percentuale di potenza consentita. Le scritture sono indirizzate al singolo dispositivo (FC06). Gli indirizzi nella tabella sono offset Modbus PDU, a partire da zero.
 
-| Modello | Connessione proposta | Letture di riferimento |
-| --- | --- | --- |
-| Canadian Solar CSI-1PH | RTU 9600 8N1 | FC04, 3077–3078 W, 3047–3048 decimi di kWh, parola alta prima |
-| Canadian Solar CSI-3PH 1A e 1B | RTU 9600 8N1 | FC04, 0x8106 decimi di kW con segno, 0x8015–16 kWh |
-| Nidec ASI Solargate SCADA Plus | RTU 9600 8N2 | FC03, 314 decimi di kW, 325–326 kWh con parola bassa prima, 411 eco limite |
-| Control Techniques Unidrive SP V1 | TCP 502 | FC03, 1926 decimi di percentuale e menu 70 grezzo |
-| Control Techniques Unidrive SP V2 A130 | RTU 19200 8N1 | FC03, 1819 percentuale limite |
-| Control Techniques Unidrive SP V2 A160 | TCP 502 | FC03, menu 160 grezzo |
+| Profilo | Connessione proposta | Scrittura | Riscontro FC03 | Scala 0–100% |
+| --- | --- | --- | --- | --- |
+| Nidec ASI Solargate SCADA Plus | RTU 9600 8N2 | 11 | 411 | 0–26214 |
+| Control Techniques Unidrive SP V1 | TCP 502 ID 255 | 1926 | 1926 | 0–1000 |
+| Control Techniques Unidrive SP V2 A130 | RTU 19200 8N1 | 1819 | 1819 | 0–100 |
+| Canadian Solar CSI-3PH Remote 231103 | RTU 9600 8N1 | 0x0708 | 0x0708 con 0x0602 = 1 | 0–1000 |
 
-Verificare indirizzo, Unit ID e firmware sul posto. L'ID TCP 255 riprende l'esempio SP V1 ed è una proposta per A160. Su SP V2 associare A130 e A160 allo stesso inverter fisico in fase di censimento. Le misure CT a 16 bit restano fuori dai totali finché non vengono confermati scala, segno e dimensione per singolo parametro. La lettura del limite non dimostra l'effettiva regolazione.
+Il comando è arrotondato al passo rappresentabile più vicino. La conferma confronta il valore percentuale riletto con la richiesta entro mezzo passo. Un setpoint confermato indica che il dispositivo riporta quel riferimento. La variazione di potenza AC richiede verifica separata.
 
-Per il collaudo confrontare frequenza, potenza, energia e stati con l'interfaccia locale nello stesso istante. Annotare parole lette, identificativo del dispositivo e versione firmware. Non usare il solo esito della connessione per convalidare la mappa.
+- Solargate richiede SUPRB Mod, funzioni di rete e limitazione abilitate e [35.02] su Net Plim. Verificare anche la configurazione alla perdita di comunicazione. L'energia è codificata con parola bassa prima.
+- Su Unidrive lo zero arresta la macchina e il riavvio può richiedere un minuto. A130 consente passi interi di 1%. La nota non specifica tutte le scale e le dimensioni delle misure dei menu 70 e 160. Tali misure non sono interrogate. A160 è un controllore di misura, escluso dalle destinazioni CCI.
+- La [mappa trifase 231103](https://www.scribd.com/document/884371788/NOVOS-CanadianSolar-three-phase-Inverter-RS485-Communication-Protocol-complete-231103-4) distingue la regolazione remota da quella locale. Selezionare questo profilo solo dopo conferma della revisione sul dispositivo. Prima di ogni scrittura PV Guardian verifica la modalità remota senza modificarla.
+
+## Varianti CSI senza comando percentuale remoto confermato
+
+- CSI-1PH documenta solo avvio e arresto via bobina 1000. Il registro 3163 è un indicatore. La misura di potenza è in W su FC04 3077–3078 e viene convertita in kW.
+- CSI-3PH 1A e 1B riportano il derating 0x050E senza definire l'associazione alla modalità remota. Non applicare automaticamente la mappa 231103. La potenza è in decimi di kW su FC04 0x8106.
+
+Tutti i profili richiedono riscontro sul campo prima di considerarli collaudati.
 
 ## Fonti
 

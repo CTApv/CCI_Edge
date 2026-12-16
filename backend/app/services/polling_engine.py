@@ -2401,6 +2401,8 @@ def _build_telemetry_points(
 
 
 def _format_point_value(point: InverterPoint, value: float | int) -> str:
+    if point.protocol_meta.get("nonzero_label"):
+        return str(point.protocol_meta["nonzero_label"]) if value else "Nessuna segnalazione"
     enum_map = point.protocol_meta.get("enum_map")
     if isinstance(enum_map, dict) and isinstance(value, (int, float)):
         code = int(value)
@@ -2419,7 +2421,7 @@ def _format_point_value(point: InverterPoint, value: float | int) -> str:
         ]
         if active_labels:
             return " | ".join(active_labels)
-        return "Nessun derating attivo"
+        return str(point.protocol_meta.get("empty_mask_label", "Nessun derating attivo"))
 
     display_format = str(point.protocol_meta.get("display_format", "number"))
     if display_format == "hex":

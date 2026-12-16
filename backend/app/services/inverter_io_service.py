@@ -218,6 +218,12 @@ class InverterIoService:
         point: InverterPoint,
         value: float,
     ) -> CommandWriteResult:
+        if point.protocol_meta.get("addressed_percent"):
+            key = "slave_id" if device.transport == "serial" else "unit_id"
+            target = device.connection_settings.get(key, device.connection_settings.get("slave_id"))
+            if not 0 <= value <= 100 or not target or int(target) <= 0:
+                return CommandWriteResult(False, {"stage": "validation", "write_attempted": False},
+                                          "Richiesti indirizzo individuale e setpoint tra 0 e 100%.")
         if getattr(device, "brand", "") == "SolarEdge" or point.protocol_meta.get("driver") == POWER_DRIVER:
             result = solaredge_power_service.write(device, point, value)
             return CommandWriteResult(result.success, result.diagnostics, result.error)
@@ -275,6 +281,8 @@ class InverterIoService:
         point: InverterPoint,
         value: float,
     ) -> tuple[object, ...] | None:
+        if point.protocol_meta.get("addressed_percent"):
+            return None
         if getattr(device, "brand", "") == "SolarEdge" or point.protocol_meta.get("driver") == POWER_DRIVER:
             return None
         if is_pvs_device(device):
@@ -340,6 +348,9 @@ class InverterIoService:
         point: InverterPoint,
         value: float,
     ) -> CommandWriteResult:
+        if point.protocol_meta.get("addressed_percent"):
+            return CommandWriteResult(False, {"stage": "validation", "write_attempted": False},
+                                      "Il profilo richiede un comando indirizzato.")
         if getattr(device, "brand", "") == "SolarEdge" or point.protocol_meta.get("driver") == POWER_DRIVER:
             return CommandWriteResult(False, {"stub_mode": False, "write_attempted": False, "broadcast": True}, "SolarEdge richiede comandi indirizzati con rilettura.")
         if is_pvs_device(device):
@@ -910,6 +921,15 @@ class InverterIoService:
             error=str(response) if response.isError() else None,
         )
 
+    def _check_remote_mode(self, client, unit, point):
+        if not point.protocol_meta.get("require_remote_mode"):
+            return
+        mode = InverterPoint("power_mode", "Modalità", "telemetry", "holding", 0x0602, 1, "uint16")
+        response, _ = self._read_modbus_point_block(
+            client=client, register_type="holding", unit_value=unit, points=[mode])
+        if response.isError() or response.registers != [1]:
+            raise ValueError("CSI-3PH richiede modalità remota confermata (0x0602 = 1).")
+
     def _write_modbus_rtu_command(
         self,
         device: DeviceResponse,
@@ -940,6 +960,7 @@ class InverterIoService:
                 )
 
             def operation(client: object) -> tuple[object, str]:
+                self._check_remote_mode(client, int(unit_id), point)
                 return self._write_modbus_point_with_retry(
                     client=client,
                     register_type=point.register_type,
@@ -1078,6 +1099,7 @@ class InverterIoService:
                 )
 
         def operation(client: object) -> tuple[object, str]:
+            self._check_remote_mode(client, int(slave_id), point)
             return self._write_modbus_point_with_retry(
                 client=client,
                 register_type=point.register_type,
@@ -1484,6 +1506,10 @@ class InverterIoService:
                 return
             selected.append(point)
             selected_keys.add(point.key)
+
+        for point in readable_points:
+            if point.protocol_meta.get("essential_feedback"):
+                add_point(point)
 
         for category in ESSENTIAL_TELEMETRY_CATEGORIES:
             add_point(self._best_essential_point_for_category(readable_points, category))
