@@ -42,6 +42,11 @@ jobs:
           python -m pip install -r requirements.txt
           python -m unittest discover -s tests
           python -m compileall -q app tests tools
+      - name: GNSS bridge with simulated GPSD
+        working-directory: deployment/gps-bridge
+        run: |
+          sh -n install.sh
+          python -B test_gps_bridge.py -v
       - name: Frontend build and SINVERT state checks
         working-directory: frontend
         run: |
