@@ -89,14 +89,31 @@ class FroniusTests(unittest.TestCase):
 
     def test_catalog_series_protocol_and_no_meter_alias(self):
         models = [m for m in get_inverter_catalog() if m.brand == 'Fronius' and m.model.startswith('Verto ')]
-        self.assertEqual(len(models), 28)
-        self.assertEqual(len({(m.model,m.protocol,m.transport) for m in models}), 28)
+        self.assertEqual(len(models), 30)
+        self.assertEqual(len({(m.model,m.protocol,m.transport) for m in models}), 30)
         for model in models:
             self.assertEqual(model.defaults['test_register'], 40000)
             self.assertEqual(len(model.command_points), 4)
             self.assertFalse(model.catalog_meta['field_tested'])
             self.assertEqual(any(p.key == 'battery_soc_pct' for p in model.telemetry_points), ' Plus' in model.model)
         self.assertEqual(next(m for m in models if m.model == 'Verto 25.0').catalog_meta['mppt_count'], 4)
+
+    def test_spd_uses_standard_verto_identity_and_four_trackers(self):
+        for protocol, transport in (("modbus_tcp", "tcp"), ("modbus_rtu", "serial")):
+            models = build_fronius_verto_models(protocol, transport)
+            spd = next(m for m in models if m.model == "Verto 30.0 SPD 1+2")
+            base = next(m for m in models if m.model == "Verto 30.0")
+            self.assertEqual(spd.telemetry_points, base.telemetry_points)
+            self.assertEqual(spd.catalog_meta["mppt_count"], 4)
+            self.assertEqual(spd.catalog_meta["rated_power_kw"], 30)
+            self.assertEqual(spd.command_points, base.command_points)
+        fake = RegisterDevice(variant="4mppt")
+        fake.text("Md", "Verto 30.0")
+        self.assertTrue(self.command(fake, "active_power_limit", 50, spd)["readback_confirmed"])
+        fake.text("Md", "Verto 25.0")
+        with self.assertRaises(ValueError):
+            self.command(fake, "active_power_limit", 50, spd)
+        self.assertEqual(len(fake.writes), 1)
 
     def test_standard_external_fleet_target_and_enable_readback(self):
         self.device.brand='Fronius';self.device.model='Verto 15.0';self.device.profile_overrides={}

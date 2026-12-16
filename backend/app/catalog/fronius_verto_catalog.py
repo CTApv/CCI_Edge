@@ -6,6 +6,8 @@ The format is detected from DID 103/113, never from a fixed absolute map.
 import json
 from pathlib import Path
 
+from dataclasses import replace
+
 from app.models.inverter_model import InverterModel, InverterPoint
 
 FRONIUS_DRIVER = "fronius_verto_sunspec"
@@ -137,4 +139,18 @@ def build_fronius_verto_models(protocol: str, transport: str) -> list[InverterMo
                     "verification_status": "documented_not_field_tested", "source_document": MAP_SOURCE["source"],
                     "source_version": MAP_SOURCE["version"], "last_reviewed_at": "2026-11-08", "field_tested": False,
                     "notes": "Mappe ufficiali ROW; abilitare controllo Modbus sull'inverter. Validato con simulatore, non su inverter fisico."}))
+            if name == "Verto 30.0":
+                # SunSpec Md omits the surge protection option on this variant.
+                base = models[-1]
+                models.append(replace(
+                    base, model="Verto 30.0 SPD 1+2", defaults=dict(defaults),
+                    features=[*base.features, "SPD tipo 1+2"],
+                    telemetry_points=build_points(variant, mppts), command_points=list(commands),
+                    catalog_meta={
+                        **base.catalog_meta, "last_reviewed_at": "2026-12-16",
+                        "product_url": "https://www.fronius.com/en/help-center/solar-energy/products/solar-inverters/verto/verto/verto-30-0-spd-12",
+                        "notes": "SunSpec può indicare Verto 30.0 senza il suffisso SPD. "
+                                 "Verificare la variante in targa e il controllo Modbus sul sito.",
+                    },
+                ))
     return models
