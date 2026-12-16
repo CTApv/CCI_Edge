@@ -9,3 +9,7 @@ La sorgente è Mappatura CCI Modbus.xlsx, Sheet1. Il profilo CCI-1 è una revisi
 ## Milestone 2 · v1.7.0-alpha.5
 
 Notification Center per CCI, inverter, impianto e sistema. Gestire transizioni, aggregazione, assenza fisiologica di produzione, SMTP, destinatari, preferenze, storico invii e report periodici. Riutilizzare qualità e identificativi della prima fase. Una perdita di comunicazione lascia indeterminato il rientro. Preparare immagini finali e distribuzione solo al termine della seconda fase.
+
+## Posizione GNSS · v1.7.0-alpha.6
+
+Il backend Docker serve GET /posizione su TCP 5000 per il solo IP della Control Room. Ogni richiesta effettua una lettura GPSD con limite complessivo di cinque secondi. Nessuna cache o acquisizione periodica sul gateway. Vedere [configurazione Docker](../deployment/docker/GPS_BRIDGE.md).
