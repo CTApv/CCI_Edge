@@ -103,7 +103,10 @@ class FroniusTests(unittest.TestCase):
             models = build_fronius_verto_models(protocol, transport)
             spd = next(m for m in models if m.model == "Verto 30.0 SPD 1+2")
             base = next(m for m in models if m.model == "Verto 30.0")
-            self.assertEqual(spd.telemetry_points, base.telemetry_points)
+            self.assertEqual([p.key for p in spd.telemetry_points], [p.key for p in base.telemetry_points])
+            essential = inverter_io_service._select_essential_readable_points(spd.telemetry_points)
+            self.assertTrue({"serial_number", "device_model", "firmware_version", "active_power_kw",
+                             "power_limit_pct", "power_limit_enabled"} <= {p.key for p in essential})
             self.assertEqual(spd.catalog_meta["mppt_count"], 4)
             self.assertEqual(spd.catalog_meta["rated_power_kw"], 30)
             self.assertEqual(spd.command_points, base.command_points)

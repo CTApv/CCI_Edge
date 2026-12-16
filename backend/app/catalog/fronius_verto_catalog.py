@@ -142,10 +142,15 @@ def build_fronius_verto_models(protocol: str, transport: str) -> list[InverterMo
             if name == "Verto 30.0":
                 # SunSpec Md omits the surge protection option on this variant.
                 base = models[-1]
+                spd_points = build_points(variant, mppts)
+                for point in spd_points:
+                    if point.key in {"serial_number", "device_model", "firmware_version",
+                                     "power_limit_pct", "power_limit_enabled"}:
+                        point.protocol_meta["essential_feedback"] = True
                 models.append(replace(
                     base, model="Verto 30.0 SPD 1+2", defaults=dict(defaults),
                     features=[*base.features, "SPD tipo 1+2"],
-                    telemetry_points=build_points(variant, mppts), command_points=list(commands),
+                    telemetry_points=spd_points, command_points=list(commands),
                     catalog_meta={
                         **base.catalog_meta, "last_reviewed_at": "2026-12-16",
                         "product_url": "https://www.fronius.com/en/help-center/solar-energy/products/solar-inverters/verto/verto/verto-30-0-spd-12",
