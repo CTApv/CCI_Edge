@@ -238,6 +238,7 @@ export type Device = {
 };
 
 export type CatalogModel = {
+  family?: string;
   series?: string | null;
   mppt_count?: number | null;
   brand: string;

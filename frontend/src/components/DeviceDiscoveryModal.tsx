@@ -942,7 +942,7 @@ export function DeviceDiscoveryModal({
     browseAbortControllerRef.current = controller;
     activeBrowseOperationIdRef.current = operationId;
     try {
-      const unitIds = tcpForm.protocol === "s7_tcp" ? [0] : buildIntegerRange(tcpForm.unitIdStart, tcpForm.unitIdEnd, 0, 247);
+      const unitIds = tcpForm.protocol === "s7_tcp" ? [0] : buildIntegerRange(tcpForm.unitIdStart, tcpForm.unitIdEnd, 0, 255);
       const portStart = Number(tcpForm.portStart);
       const portEnd = Number(tcpForm.portEnd);
       if (!Number.isInteger(portStart) || !Number.isInteger(portEnd)) {

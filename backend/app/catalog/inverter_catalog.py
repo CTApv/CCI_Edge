@@ -1,3 +1,4 @@
+from app.catalog.csi_nidec import build_csi_nidec
 from app.catalog.solaredge_catalog import build_solaredge_models
 from app.catalog.fimer_pvs_catalog import build_fimer_pvs_models
 from app.catalog.fronius_verto_catalog import build_fronius_verto_models
@@ -3615,6 +3616,7 @@ def build_site_rtu_profiles() -> list[InverterModel]:
 
 
 INVERTER_CATALOG += build_site_rtu_profiles()
+INVERTER_CATALOG += build_csi_nidec()
 
 
 def get_inverter_catalog() -> list[InverterModel]:

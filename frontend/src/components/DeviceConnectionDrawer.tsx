@@ -1,3 +1,4 @@
+import { CatalogOptions } from "./CatalogOptions";
 import { useEffect, useState, type FormEvent } from "react";
 
 import {
@@ -424,14 +425,7 @@ export function DeviceConnectionDrawer({
                       disabled={saving || testing || !form.brand}
                     >
                       <option value="">Seleziona modello</option>
-                      {modelOptions.map((catalogModel) => (
-                        <option
-                          key={`${catalogModel.brand}|${catalogModel.model}|${catalogModel.protocol}`}
-                          value={catalogModel.model}
-                        >
-                          {catalogModel.model}{catalogModel.mppt_count ? ` - ${catalogModel.mppt_count} MPPT` : ""}
-                        </option>
-                      ))}
+                      <CatalogOptions models={modelOptions} />
                     </select>
                   </label>
 

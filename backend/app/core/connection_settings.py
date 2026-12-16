@@ -452,6 +452,9 @@ def _validate_int_setting(
             return
         return
     value = _parse_int(key, raw_value)
+    if key == "unit_id" and value == 255:
+        settings[key] = value
+        return
     minimum, maximum = _INT_RANGES[key]
     if value < minimum or (maximum is not None and value > maximum):
         upper_bound = f" e {maximum}" if maximum is not None else ""

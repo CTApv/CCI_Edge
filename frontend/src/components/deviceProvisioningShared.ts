@@ -627,6 +627,10 @@ export function normalizeConnectionSettings(
       continue;
     }
     const parsed = parseConnectionInteger(key, rawValue);
+    if (key === "unit_id" && parsed === 255) {
+      normalized[key] = parsed;
+      continue;
+    }
     if (parsed < range.min || (range.max !== undefined && parsed > range.max)) {
       if (key === "delta_variant") {
         throw new Error("Il parametro 'variante Delta' deve essere 1, 3 o 4.");

@@ -1,3 +1,4 @@
+import { CatalogOptions } from "./CatalogOptions";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -903,11 +904,7 @@ export function AddDeviceModal({ onClose, onCreated, prefill }: AddDeviceModalPr
                     disabled={!form.brand}
                   >
                     <option value="">{form.brand ? "Seleziona modello" : "Scegli prima la marca"}</option>
-                    {catalogModelOptions.map((catalogModel) => (
-                      <option key={catalogModel.model} value={catalogModel.model}>
-                        {catalogModel.model}{catalogModel.mppt_count ? ` - ${catalogModel.mppt_count} MPPT` : ""}
-                      </option>
-                    ))}
+                    <CatalogOptions models={catalogModelOptions} />
                   </select>
                 </label>
 

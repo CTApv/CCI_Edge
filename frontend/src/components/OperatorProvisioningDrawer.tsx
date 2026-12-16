@@ -1,3 +1,4 @@
+import { CatalogOptions } from "./CatalogOptions";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -1453,7 +1454,7 @@ export function OperatorProvisioningDrawer({
         return;
       }
 
-      const unitIds = protocol === "s7_tcp" ? [0] : buildIntegerRange(networkForm.unitIdStart, networkForm.unitIdEnd, 0, 247);
+      const unitIds = protocol === "s7_tcp" ? [0] : buildIntegerRange(networkForm.unitIdStart, networkForm.unitIdEnd, 0, 255);
       if (!networkForm.hostStart.trim() || !networkForm.hostEnd.trim()) {
         throw new Error("Definisci un intervallo IP valido.");
       }
@@ -2132,11 +2133,7 @@ export function OperatorProvisioningDrawer({
                     disabled={!brand}
                   >
                     <option value="">Seleziona modello</option>
-                    {modelOptions.map((catalogModel) => (
-                      <option key={catalogModel.model} value={catalogModel.model}>
-                        {catalogModel.model}{catalogModel.mppt_count ? ` - ${catalogModel.mppt_count} MPPT` : ""}
-                      </option>
-                    ))}
+                    <CatalogOptions models={modelOptions} />
                   </select>
                 </label>
                 {linkMode === "gateway_ip" ? (
@@ -2439,7 +2436,7 @@ export function OperatorProvisioningDrawer({
                       className="field-control"
                       type="number"
                       min={0}
-                      max={247}
+                      max={255}
                       value={networkForm.unitIdStart}
                       onChange={(event) => {
                         const value = event.currentTarget.value;
@@ -2456,7 +2453,7 @@ export function OperatorProvisioningDrawer({
                       className="field-control"
                       type="number"
                       min={0}
-                      max={247}
+                      max={255}
                       value={networkForm.unitIdEnd}
                       onChange={(event) => {
                         const value = event.currentTarget.value;

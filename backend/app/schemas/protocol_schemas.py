@@ -193,8 +193,8 @@ class TcpScanRequest(BaseModel):
         host_count = int(end_ip) - int(start_ip) + 1
         if host_count > TCP_SCAN_MAX_HOSTS:
             raise ValueError("TCP scan host range is too large.")
-        if any(unit_id < 0 or unit_id > 247 for unit_id in self.unit_ids):
-            raise ValueError("Each TCP scan unit id must be between 0 and 247.")
+        if any(not (0 <= unit_id <= 247 or unit_id == 255) for unit_id in self.unit_ids):
+            raise ValueError("Each TCP scan unit id must be between 0 and 247 or equal to 255.")
         if any(register < 0 or register > 65535 for register in self.registers):
             raise ValueError("Each TCP scan register must be between 0 and 65535.")
         if host_count * len(self.unit_ids) * len(self.registers) > TCP_SCAN_MAX_REQUESTS:
@@ -313,8 +313,8 @@ class DeviceDiscoveryTcpRequest(BaseModel):
         port_count = self.port_end - self.port_start + 1
         if port_count > DISCOVERY_TCP_MAX_PORTS:
             raise ValueError("TCP discovery port range is too large.")
-        if any(unit_id < 0 or unit_id > 247 for unit_id in self.unit_ids):
-            raise ValueError("Each TCP discovery unit id must be between 0 and 247.")
+        if any(not (0 <= unit_id <= 247 or unit_id == 255) for unit_id in self.unit_ids):
+            raise ValueError("Each TCP discovery unit id must be between 0 and 247 or equal to 255.")
         if host_count * port_count * len(self.unit_ids) > DISCOVERY_TCP_MAX_ENDPOINTS:
             raise ValueError("TCP discovery request is too large.")
         return self

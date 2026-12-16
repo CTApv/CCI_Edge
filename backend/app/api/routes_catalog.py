@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.catalog.inverter_families import family
 from app.catalog.inverter_catalog import get_inverter_catalog
 
 router = APIRouter(prefix="/api/catalog", tags=["catalog"])
@@ -16,6 +17,7 @@ def list_catalog_models() -> list[dict[str, object]]:
                 "transport": model.transport,
                 "defaults": model.defaults,
                 "features": model.features,
+                "family": family(model),
                 "series": model.catalog_meta.get("series"),
                 "mppt_count": model.catalog_meta.get("mppt_count"),
                 "verification": {
