@@ -69,6 +69,8 @@
   min-width: 0;
   align-content: end;
 }
+.gps-source { grid-column: 1 / -1; }
+.gps-fields select,
 .gps-fields input {
   width: 100%;
   min-width: 0;

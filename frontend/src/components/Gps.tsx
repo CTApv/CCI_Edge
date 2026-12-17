@@ -5,6 +5,7 @@ import "./Gps.css";
 
 type Config = {
   enabled: boolean;
+  source?: "gpsd" | "cellulink";
   ip: string;
   port: number;
 };
@@ -110,7 +111,7 @@ function GpsPanel({ close }: { close: () => void }) {
                 <b>Posizione GPS</b>
                 <p data-online={saved.config.enabled}>
                   {saved.config.enabled
-                    ? "GPSD o NMEA su richiesta"
+                    ? saved.config.source === "cellulink" ? "CELLULINK · HTTPS" : "GPSD o NMEA su richiesta"
                     : "Disattivata"}
                 </p>
               </div>
@@ -124,6 +125,17 @@ function GpsPanel({ close }: { close: () => void }) {
               />
             </section>
             <div className="gps-fields">
+              <label className="gps-source">
+                Sorgente posizione
+                <select
+                  disabled={!!busy}
+                  value={draft.source ?? "gpsd"}
+                  onChange={(e) => change({ source: e.target.value === "cellulink" ? "cellulink" : "gpsd" })}
+                >
+                  <option value="gpsd">GPSD / NMEA</option>
+                  <option value="cellulink">Phoenix Contact CELLULINK</option>
+                </select>
+              </label>
               <label>
                 IP antenna GNSS
                 <input
@@ -134,21 +146,21 @@ function GpsPanel({ close }: { close: () => void }) {
                 />
               </label>
               <label>
-                Porta TCP
+                {draft.source === "cellulink" ? "Porta HTTPS" : "Porta TCP"}
                 <input
                   required
-                  disabled={!!busy}
+                  disabled={!!busy || draft.source === "cellulink"}
                   type="number"
                   min={1}
                   max={65535}
-                  value={draft.port || ""}
+                  value={draft.source === "cellulink" ? 443 : draft.port || ""}
                   onChange={(e) => change({ port: Number(e.target.value) })}
                 />
               </label>
             </div>
             <section className="gps-test">
               <div>
-                <b>Antenna</b>
+                <b>{draft.source === "cellulink" ? "Router GNSS" : "Antenna"}</b>
                 <p>
                   {busy === "test"
                     ? "Acquisizione in corso…"
@@ -158,7 +170,9 @@ function GpsPanel({ close }: { close: () => void }) {
                         ? "GPS disattivato nella configurazione selezionata."
                         : dirty
                           ? "Salva le modifiche prima della prova."
-                          : "La prova legge la posizione una volta, senza salvarla."}
+                          : draft.source === "cellulink"
+                            ? "Accesso e certificato si configurano sul gateway."
+                            : "La prova legge la posizione una volta, senza salvarla."}
                 </p>
               </div>
               <button

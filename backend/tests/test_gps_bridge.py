@@ -52,7 +52,7 @@ class SettingsTests(unittest.TestCase):
                 db.execute("INSERT INTO gps_config VALUES(1,?)", (json.dumps(legacy),))
             bridge.initialize()
             legacy.pop("control_room")
-            self.assertEqual(bridge.snapshot()["config"], legacy)
+            self.assertEqual(bridge.snapshot()["config"], {**legacy, "source": "gpsd"})
             self.assertEqual(bridge.acquire()[0], 409)
             bridge.update(gps.GPSConfig(**dict(legacy, enabled=True)))
             new = gps.GPSBridge()

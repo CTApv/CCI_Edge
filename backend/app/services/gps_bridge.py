@@ -9,9 +9,12 @@ import logging
 import threading
 import time
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.database import get_connection
+from app.services import cellulink_gnss
 
 ANTENNA = ("10.56.69.2", 2947)
 logger = logging.getLogger(__name__)
@@ -144,11 +147,13 @@ def read_fix(address, deadline):
                 raise ValueError
 
 
-def position(address, lock):
+def position(address, lock, *, source="gpsd"):
     deadline = time.monotonic() + BUDGET
     if not lock.acquire(timeout=BUDGET):
         return 504, "Antenna occupata, nessun fix entro 5 secondi"
     try:
+        if source == "cellulink":
+            return cellulink_gnss.read_position(address[0], deadline, MAX_AGE)
         return 200, read_fix(address, deadline)
     except GPSConnectTimeout:
         return 504, "Connessione GPS scaduta. Verificare IP, porta e rete."
@@ -171,6 +176,7 @@ def position(address, lock):
 class GPSConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     enabled: bool = True
+    source: Literal["gpsd", "cellulink"] = "gpsd"
     ip: str = ANTENNA[0]
     port: int = Field(default=ANTENNA[1], ge=1, le=65535, strict=True)
 
@@ -224,7 +230,7 @@ class GPSBridge:
             return 503, "Configurazione GPS non disponibile"
         if not config.enabled:
             return 409, "GPS disabilitato"
-        result = position((config.ip, config.port), self.gps_lock)
+        result = position((config.ip, config.port), self.gps_lock, source=config.source)
         with self.lock:
             if self.config != config:
                 return 409, "Configurazione GPS modificata durante la lettura"
