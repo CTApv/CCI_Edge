@@ -10,6 +10,11 @@ from app.services.sma_stp60_service import sma_stp60_service
 from dataclasses import dataclass
 from struct import pack, unpack
 from time import perf_counter, sleep
+from threading import Lock
+from app.catalog.sma_core1_catalog import MODEL as CORE1_MODEL
+
+_core1_next = {}
+_core1_lock = Lock()
 
 from pymodbus import FramerType
 
@@ -176,12 +181,45 @@ class InverterIoService:
     def supports_active_power_fast_poll(self, inverter_model: InverterModel) -> bool:
         return bool(self._select_active_power_points(inverter_model.telemetry_points))
 
+    def _read_core1(self, device, model, points):
+        settings = device.connection_settings
+        host = str(settings["host"]).strip()
+        port = int(settings.get("port", 502))
+        unit = int(settings.get("unit_id", 3))
+        if not host or not 3 <= unit <= 123:
+            raise ValueError("SMA CORE1 richiede host e Unit ID 3..123")
+
+        def operation(client):
+            endpoint = (host, port, unit)
+            with _core1_lock:
+                now = perf_counter()
+                if now < _core1_next.get(endpoint, 0):
+                    raise RuntimeError("Attendere 10 secondi tra letture SMA")
+                _core1_next[endpoint] = now + 10
+            reply, style = self._read_modbus_point_block(
+                client=client, register_type="holding", unit_value=unit,
+                points=model.telemetry_points)
+            if reply.isError() or len(reply.registers) != 8:
+                raise RuntimeError("Risposta SMA CORE1 incompleta")
+            raw = {p.key: self._decode_register_value(
+                registers=reply.registers, start_address=30775, point=p)
+                for p in model.telemetry_points}
+            values = self._apply_point_scaling(model.telemetry_points, raw)
+            if values["active_power_kw"] is None:
+                raise RuntimeError("Potenza SMA CORE1 non disponibile")
+            return TelemetryReadResult({p.key: values[p.key] for p in points}, style)
+
+        return connection_manager.execute_modbus_tcp(
+            host=host, port=port, timeout=5, retries=0, operation=operation)
+
     def _read_telemetry_points(
         self,
         device: DeviceResponse,
         inverter_model: InverterModel,
         points: list[InverterPoint],
     ) -> TelemetryReadResult:
+        if inverter_model.brand == "SMA" and inverter_model.model == CORE1_MODEL:
+            return self._read_core1(device, inverter_model, points)
         if is_ra1_device(device) or any(p.protocol_meta.get("driver")==RA1_DRIVER for p in points):
             result=sinvert_ra1_service.read_points(device,points)
             return TelemetryReadResult(result.values,RA1_DRIVER,read_errors=result.errors)

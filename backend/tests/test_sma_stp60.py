@@ -71,7 +71,7 @@ class SmaTests(unittest.TestCase):
         return patch('app.services.sma_stp60_service.connection_manager.execute_modbus_tcp',
             side_effect=lambda **kwargs:kwargs['operation'](fake))
     def test_catalog_and_individual_read_only(self):
-        self.assertEqual(len([m for m in get_inverter_catalog() if m.brand=='SMA']),2)
+        self.assertEqual(len([m for m in get_inverter_catalog() if m.brand=='SMA' and 'STP 60' in m.model]),2)
         self.assertEqual(len(self.models[0].command_points),3)
         self.assertEqual(self.models[1].command_points,[])
         self.assertTrue(all(not m.catalog_meta['field_tested'] for m in self.models))
