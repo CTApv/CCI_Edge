@@ -350,7 +350,8 @@ function matchExistingTcpDevice(
       const host = findStringConnectionValue(device.connection_settings, "host");
       const port = findNumericConnectionValue(device.connection_settings, "port");
       const unitId = findNumericConnectionValue(device.connection_settings, "unit_id", ["slave_id"]);
-      return host === result.host && port === result.port && (result.function === "s7" ? device.protocol === "s7_tcp" : unitId === result.unit_id);
+      const coreAlias = result.unit_id === 126 && unitId === 3 && device.brand === "SMA" && device.model.includes("CORE1 STP 50-40") && result.signature_label?.startsWith("SMA CORE1");
+      return host === result.host && port === result.port && (coreAlias || (result.function === "s7" ? device.protocol === "s7_tcp" : unitId === result.unit_id));
     }) ?? null
   );
 }
@@ -507,6 +508,7 @@ function formatDiscoverySignatureLine(
     return `S7 | ${result.signature_label ?? "CPU e layout DB compatibili"}`;
   }
   if ("signature_label" in result && typeof result.signature_label === "string" && result.signature_label) {
+    if ("host" in result) return result.signature_label;
     return `Probe Aurora op ${result.register} | ${result.signature_label}`;
   }
   const protocols = Array.from(new Set(candidates.map((candidate) => candidate.protocol)));
@@ -593,7 +595,7 @@ function buildTcpPrefill(result: DeviceDiscoveryTcpResult): DeviceDiscoveryPrefi
       port: result.port,
       ...(protocol === "s7_tcp" ? { rack: result.rack ?? 0, slot: result.slot ?? 2 } : { unit_id: result.unit_id }),
       timeout_seconds: 5,
-      retries: protocol === "s7_tcp" ? 0 : 3,
+      retries: protocol === "s7_tcp" || model.includes("CORE1 STP 50-40") ? 0 : 3,
       poll_interval_seconds: 15,
     },
     sourceLabel: protocol === "s7_tcp" ? `S7 | ${result.host}:${result.port} | rack ${result.rack ?? 0} slot ${result.slot ?? 2}` : `TCP | ${result.host}:${result.port} | unit ${result.unit_id}`,

@@ -1125,6 +1125,7 @@ export const rollbackNetworkConfiguration = () =>
 export const getSystemHealth = () => request<SystemHealthResponse>("/system/health");
 export const createDevice = (payload: CreateDevicePayload) =>
   request<Device>("/devices", {
+    timeoutMs: payload.model.includes("CORE1 STP 50-40") ? 45000 : API_REQUEST_TIMEOUT_MS,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -1195,6 +1196,7 @@ export const finishProtocolOperation = (payload: ProtocolOperationControlPayload
   });
 export const updateDevice = (deviceId: string, payload: UpdateDevicePayload) =>
   request<Device>(`/devices/${deviceId}`, {
+    timeoutMs: payload.model.includes("CORE1 STP 50-40") ? 45000 : API_REQUEST_TIMEOUT_MS,
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),

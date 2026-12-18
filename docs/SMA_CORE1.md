@@ -8,7 +8,13 @@ Verificare che Modbus TCP SMA sia attivo sulla LAN protetta, porta 502, Unit ID 
 
     docker exec -i pv-guardian-backend python -B - IP_INVERTER 3 < /opt/pv-edge-manager-docker/current/deployment/docker/check-core1.py
 
-La prova FC03 richiede almeno 10 secondi. Attendere altri 10 secondi prima di riprovare o aggiungere il dispositivo. Verificare codice 9338 e confrontare totale e fasi in kW con i valori istantanei SMA. Il controllo del codice è nella prova manuale. Il ciclo ordinario acquisisce solo le potenze.
+La prova FC03 richiede almeno 10 secondi. Attendere altri 10 secondi prima di riprovare o aggiungere il dispositivo. Verificare codice 9338 e confrontare totale e fasi in kW con i valori istantanei SMA. Il ciclo ordinario acquisisce solo le potenze.
+
+## Da v1.8.8 • browsing e recupero
+
+Per un CORE1 diretto usare il browsing TCP con filtro SMA CORE1 su ID 126 (SunSpec) oppure 3 (SMA). Il Common Model SunSpec deve indicare SMA e STP 50-40. Se il modello non è leggibile via SunSpec, provare direttamente ID 3. Al salvataggio del profilo CORE1 con 126 il backend verifica FC03 30053 su ID 3 e salva 3 solo per [0, 9338]. Attendere il polling per la prima potenza. Se la verifica fallisce, controllare il messaggio prima di riprovare.
+
+Le schede CORE1 esistenti su 126 sono verificate al polling e corrette in modo persistente, mantenendo identificativo e parametri. Per tornare alla versione precedente annotare prima gli ID o fare un backup. Il rollback software non ripristina la configurazione precedente. Gli ID nativi restano invariati. In caso di doppio censimento 3 e 126 sullo stesso endpoint risolvere manualmente il duplicato. Nessuna conversione dei profili STP 60 o altri modelli. Verificare online, dati freschi e potenza dopo due cicli.
 
 In Dispositivi scegliere SMA → Sunny Tripower CORE1 STP 50-40 (50 kW), inserire IP reale e Unit ID, impostare 15 secondi e zero tentativi aggiuntivi. Controllare due aggiornamenti e il totale in dashboard. Ripetere per ogni inverter. Nessun comando CCI su questo profilo.
 

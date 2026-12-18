@@ -10,11 +10,10 @@ from app.services.sma_stp60_service import sma_stp60_service
 from dataclasses import dataclass
 from struct import pack, unpack
 from time import perf_counter, sleep
-from threading import Lock
+from app.services.core1_identity import reserve
 from app.catalog.sma_core1_catalog import MODEL as CORE1_MODEL
 
-_core1_next = {}
-_core1_lock = Lock()
+
 
 from pymodbus import FramerType
 
@@ -146,7 +145,7 @@ class InverterIoService:
         device: DeviceResponse,
         inverter_model: InverterModel,
     ) -> TelemetryReadResult:
-        if is_ra1_device(device):
+        if inverter_model.model == CORE1_MODEL or is_ra1_device(device):
             return self.read_telemetry(device, inverter_model)
         if is_pvs_device(device):
             return self._read_telemetry_points(device, inverter_model, [p for p in inverter_model.telemetry_points if p.key in {"operating_state", "active_power_kw"}])
@@ -190,16 +189,13 @@ class InverterIoService:
             raise ValueError("SMA CORE1 richiede host e Unit ID 3..123")
 
         def operation(client):
-            endpoint = (host, port, unit)
-            with _core1_lock:
-                now = perf_counter()
-                if now < _core1_next.get(endpoint, 0):
-                    raise RuntimeError("Attendere 10 secondi tra letture SMA")
-                _core1_next[endpoint] = now + 10
+            reserve((host, port, unit))
             reply, style = self._read_modbus_point_block(
                 client=client, register_type="holding", unit_value=unit,
                 points=model.telemetry_points)
-            if reply.isError() or len(reply.registers) != 8:
+            if reply.isError():
+                raise RuntimeError(f"SMA CORE1 ID {unit} FC03 30775: {reply}")
+            if len(reply.registers) != 8:
                 raise RuntimeError("Risposta SMA CORE1 incompleta")
             raw = {p.key: self._decode_register_value(
                 registers=reply.registers, start_address=30775, point=p)

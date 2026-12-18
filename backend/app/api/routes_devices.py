@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, status
 
 from app.schemas.device_schemas import DeviceCreate, DeviceResponse, DeviceUpdate
 from app.services.device_service import device_service
+from app.services.core1_identity import is_core1
 from app.services.live_cache import live_cache
 from app.services.polling_engine import poll_device_with_runtime
 
@@ -19,6 +20,8 @@ def create_device_route(payload: DeviceCreate) -> DeviceResponse:
         device = device_service.create_device(payload)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    if is_core1(device) and str(payload.connection_settings.get("unit_id")) == "126":
+        return device  # periodic poll follows identity verification
     return _prime_device_status(device)
 
 
@@ -42,6 +45,8 @@ def update_device_route(device_id: str, payload: DeviceUpdate) -> DeviceResponse
     if device is None:
         raise HTTPException(status_code=404, detail="Device not found")
 
+    if is_core1(device) and str(payload.connection_settings.get("unit_id")) == "126":
+        return device
     return _prime_device_status(device)
 
 

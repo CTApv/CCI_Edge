@@ -27,6 +27,7 @@ from app.services.device_runtime import (
 from app.services.connection_manager import RtuResponseError, connection_manager
 from app.services.endpoint_runtime_service import endpoint_runtime_service
 from app.services.device_service import device_service
+from app.services.core1_identity import is_core1
 from app.services.inverter_io_service import inverter_io_service
 from app.services.inverter_profile_resolver import inverter_profile_resolver
 from app.services.live_cache import LiveCacheEntry, live_cache
@@ -129,6 +130,8 @@ def poll_device(
     )
     started_at = perf_counter()
     try:
+        if is_core1(device) and str(device.connection_settings.get("unit_id")) == "126":
+            device = device_service.repair_core1(device)
         telemetry = (
             inverter_io_service.read_heartbeat(device, inverter_model)
             if effective_poll_kind == "heartbeat"

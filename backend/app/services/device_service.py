@@ -1,4 +1,5 @@
 import json
+from app.services.core1_identity import is_core1, normalize_core1
 from datetime import UTC, datetime
 from threading import RLock
 from uuid import uuid4
@@ -287,7 +288,11 @@ class DeviceService:
                 continue
             if self._addressed_endpoint_key(device) != candidate_endpoint:
                 continue
-            if self._addressed_unit_id(device.connection_settings) != candidate_unit_id:
+            existing_unit = self._addressed_unit_id(device.connection_settings)
+            if ({existing_unit, candidate_unit_id} == {3, 126}
+                    and (is_core1(candidate) or is_core1(device))):
+                raise ValueError("CORE1: ID 3 e 126 sullo stesso endpoint. Verificare il duplicato.")
+            if existing_unit != candidate_unit_id:
                 continue
 
             endpoint_label = self._format_addressed_endpoint(candidate_endpoint)
@@ -340,23 +345,43 @@ class DeviceService:
         endpoint_type, endpoint_label = endpoint
         return endpoint_label if endpoint_type == "tcp" else f"porta {endpoint_label}"
 
+    def repair_core1(self, device: DeviceResponse) -> DeviceResponse:
+        # Network I/O is outside the inventory lock. Never overwrite a concurrent edit.
+        corrected = normalize_core1(device)
+        if corrected is device:
+            return device
+        with self._lock:
+            for index, current in enumerate(self._devices):
+                if current.device_id != device.device_id:
+                    continue
+                if current.model_copy(update={"status": device.status}) != device:
+                    raise ValueError("CORE1 modificato durante la verifica, riprovare")
+                updated = current.model_copy(update={"connection_settings": corrected.connection_settings})
+                self._ensure_unique_endpoint_unit(updated, exclude_device_id=current.device_id)
+                self._persist_device(updated)
+                self._devices[index] = updated
+                live_cache.delete(device.device_id)
+                logger.info("CORE1 %s verificato 9338, ID 126 -> 3", current.device_id)
+                return updated
+        raise ValueError("CORE1 non presente in inventario")
+
     def create_device(self, payload: DeviceCreate) -> DeviceResponse:
+        payload = normalize_core1(payload)
         self._ensure_catalog_profile_exists(
             brand=payload.brand,
             model=payload.model,
             protocol=payload.protocol,
             transport=payload.transport,
         )
-        with self._lock:
-            self._ensure_unique_endpoint_unit(payload)
         device = DeviceResponse(
             device_id=str(uuid4()),
             status="pending",
             created_at=datetime.now(UTC).isoformat(),
             **payload.model_dump(),
         )
-        self._persist_device(device)
         with self._lock:
+            self._ensure_unique_endpoint_unit(payload)
+            self._persist_device(device)
             self._devices.append(device)
         live_cache.delete(device.device_id)
         from app.services.fleet_dispatch_service import fleet_dispatch_service
@@ -365,6 +390,7 @@ class DeviceService:
         return device
 
     def update_device(self, device_id: str, payload: DeviceUpdate) -> DeviceResponse | None:
+        payload = normalize_core1(payload)
         self._ensure_catalog_profile_exists(
             brand=payload.brand,
             model=payload.model,

@@ -1159,6 +1159,24 @@ class ProtocolTestService:
                 self._untrack_protocol_client(client)
         return matches
 
+    def _core1_probe(self, client, host, port, unit):
+        from app.services.core1_identity import PROFILE, common_matches, mark_discovered
+        address, count = (40000, 70) if unit == 126 else (30053, 2)
+        try:
+            response = client.read_holding_registers(address, count=count, device_id=unit)
+            words = self._response_registers(response)
+        except Exception:
+            return None
+        if not words or not (common_matches(words) if unit == 126 else words == [0, 9338]):
+            return None
+        mark_discovered(host, port, unit)
+        return DeviceDiscoveryTcpResult(
+            host=host, port=port, unit_id=unit, register=address, function="holding",
+            signature_label=("SMA CORE1 · SunSpec 126 → verifica ID 3 al salvataggio"
+                             if unit == 126 else f"SMA CORE1 · modello 9338 · ID {unit}"),
+            raw_values=words[:4], candidate_brands=["SMA"], candidate_profile_count=1,
+            candidate_profiles=self._preview_candidate_profiles((PROFILE,)))
+
     def _discover_tcp_endpoint(
         self,
         *,
@@ -1185,13 +1203,30 @@ class ProtocolTestService:
                 return results, request_count
             if not client.connect():
                 return results, request_count
+            from app.services.core1_identity import PROFILE
+            core = framer == FramerType.SOCKET and any(
+                PROFILE in d.candidate_profiles for d in descriptors)
+            # Never infer CORE1 from a successful single-word probe (high word often zero).
+            others = tuple(d for d in descriptors if PROFILE not in d.candidate_profiles) if core else descriptors
+            matched_default = False
             for unit_id in unit_ids:
                 if self._protocol_operation_cancel_requested():
                     break
+                if matched_default and unit_id in (3, 126):
+                    continue
+                if core and (unit_id in (3, 126) or (not others and 3 <= unit_id <= 123)):
+                    request_count += 1
+                    match = self._core1_probe(client, host, port, unit_id)
+                    if match:
+                        matched_default |= unit_id in (3, 126)
+                        results.append(match)
+                        continue
+                if not others:
+                    continue
                 result, attempts = self._probe_modbus_discovery_unit(
                     client=client,
                     unit_id=unit_id,
-                    descriptors=descriptors,
+                    descriptors=others,
                     builder=lambda descriptor, raw_values, candidate_profiles: DeviceDiscoveryTcpResult(
                         host=host,
                         port=port,

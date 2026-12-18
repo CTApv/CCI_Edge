@@ -22,12 +22,12 @@ def build_core1():
         defaults={"host": "", "port": 502, "unit_id": 3, "timeout_seconds": 5,
                   "retries": 0, "poll_interval_seconds": 15, "test_register": 30053,
                   "test_count": 2, "test_function": "holding"},
-        features=["Modbus SMA diretto", "Potenza AC totale e per fase", "Sola lettura"],
+        features=["SMA diretto · SunSpec 126 convertito in ID 3 dopo verifica", "Potenza AC totale e per fase", "Sola lettura"],
         telemetry_points=points,
         catalog_meta={"series": "Sunny Tripower CORE1", "rated_power_kw": 50,
                       "mppt_count": 6, "source_document": MAP, "source_version": "V14",
                       "field_tested": False, "verification_status": "documented_not_field_tested",
-                      "last_reviewed_at": "2026-12-17",
+                      "last_reviewed_at": "2026-12-18",
                       "notes": "Solo STP 50-40 (30053 = 9338), da FW 3.11.02.R e set Paese "
                                "con anno precedente al 2018. Verificare prima di aggiungere. "
                                "Monitoraggio potenza AC senza comandi CCI."})
