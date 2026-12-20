@@ -21,6 +21,27 @@ from app.services.polling_engine import poll_device_with_runtime
 
 
 class DeviceOverviewService:
+    def cached_overviews(self) -> dict[str, DeviceOverviewResponse]:
+        """One inventory snapshot and no field I/O, including on cold start."""
+        from collections import Counter
+        devices = device_service.list_devices()
+        counts = Counter(build_poll_endpoint_key(d) for d in devices)
+        result = {}
+        states = device_command_state_service.fleet_command_states() if devices else {}
+        for device in devices:
+            key = device.device_id
+            entry = live_cache.get(key)
+            commands = self._build_command_points(
+                inverter_profile_resolver.resolve_for_device(device),
+                states.get(key, {}),
+            )
+            endpoint = build_poll_endpoint_key(device)
+            result[key] = (self._build_cached_overview(
+                device, entry, commands, counts[endpoint] if endpoint else 1,
+            ) if entry is not None else self._build_stub_overview(device, commands=commands))
+        return result
+
+
     def get_overview(
         self,
         device_id: str,
@@ -55,8 +76,10 @@ class DeviceOverviewService:
         device: DeviceResponse,
         cache_entry: LiveCacheEntry,
         commands: list[DeviceCommandPoint],
+        endpoint_device_count: int | None = None,
     ) -> DeviceOverviewResponse:
-        endpoint_device_count = self._count_devices_for_endpoint(device)
+        if endpoint_device_count is None:
+            endpoint_device_count = self._count_devices_for_endpoint(device)
         lifecycle = live_cache.get_connection_lifecycle(device.device_id)
         diagnostics = cache_entry.diagnostics.model_copy(
             deep=True,

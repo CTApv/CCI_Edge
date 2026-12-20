@@ -34,6 +34,17 @@ class DeviceCommandStateService:
                 """
             )
 
+    def fleet_command_states(self) -> dict[str, dict[str, DeviceCommandState]]:
+        with get_connection() as connection:
+            rows = connection.execute(
+                "SELECT device_id, command_key, last_set_value, last_set_display, last_set_at "
+                "FROM device_command_state"
+            ).fetchall()
+        states: dict[str, dict[str, DeviceCommandState]] = {}
+        for row in rows:
+            states.setdefault(row["device_id"], {})[row["command_key"]] = DeviceCommandState(**dict(row))
+        return states
+
     def list_command_states(self, device_id: str) -> dict[str, DeviceCommandState]:
         with get_connection() as connection:
             rows = connection.execute(

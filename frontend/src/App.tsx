@@ -1,7 +1,8 @@
+import { OperatorPowerChart } from "./components/OperatorPowerChart";
 import { GpsSettings } from "./components/Gps";
 import { Notifications } from "./components/Notifications";
 import { CciBadge, CciSettings, CciSummary } from "./components/Cci";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   clearFleetControlSetpoint,
@@ -9,6 +10,7 @@ import {
   deleteAllDevices,
   deleteDevice,
   getFleetControlStatus,
+  getCachedOverviews,
   getDashboardPowerHistory,
   getDashboardSummary,
   getDeviceOverview,
@@ -253,11 +255,6 @@ const dateTimeFormatter = new Intl.DateTimeFormat("it-IT", {
   dateStyle: "medium",
   timeStyle: "short",
 });
-const OPERATOR_PLANT_CHART_EMPTY_STATE: Record<string, string> = {
-  emptyMessage:
-    "La dashboard operatore mostrera totale e singoli inverter non appena il backend avra campioni reali di potenza.",
-};
-
 function resolvePowerHistoryPreset(presetId: PowerHistoryRangePresetId) {
   return (
     POWER_HISTORY_RANGE_PRESETS.find((candidate) => candidate.id === presetId) ??
@@ -1910,20 +1907,32 @@ function OperatorDeviceTile({
   onEdit: () => void;
   onDelete: () => void;
 }) {
-  const lastReadingAt = formatRuntimeTimestamp(overview?.diagnostics.last_contact_at);
+  const contact = overview?.diagnostics.last_contact_at;
+  const lastReadingAt = formatRuntimeTimestamp(contact);
+  const recent = contact && lastReadingAt && new Date(contact).toDateString() === new Date().toDateString();
+  const reading = recent ? new Date(contact).toLocaleTimeString("it-IT") : lastReadingAt;
+  const stale = overview?.diagnostics.data_freshness === "stale";
+  // Keep the distinguishing suffix (often the inverter address) visible.
+  const tail = device.name.trimEnd().slice(-16);
+  const suffix = tail.includes(" ") && tail.indexOf(" ") < 10 ? tail.slice(tail.indexOf(" ") + 1) : tail;
   return (
     <article
       className={`operator-device-tile ${active ? "operator-device-tile--active" : ""}`}
     >
       <button className="operator-device-tile__main" type="button" onClick={onSelect}>
         <div className="operator-device-tile__head">
-          <strong className="operator-device-tile__name">{device.name}</strong>
+          <span className="operator-device-tile__caption">{device.brand}</span>
           <StatusBadge status={device.status} />
         </div>
-        <span className="operator-device-tile__caption">{device.brand}</span>
+        <strong className="operator-device-tile__name" title={device.name} aria-label={device.name}>
+          {device.name.length > 32 ? <>
+            <span>{device.name.slice(0, -suffix.length).trimEnd()}</span>
+            <span>{suffix}</span>
+          </> : device.name}
+        </strong>
         <strong className="operator-device-tile__power">{formatSidebarPower(currentPower)}</strong>
-        <span className="operator-device-tile__note">
-          {lastReadingAt ? `Ultima lettura ${lastReadingAt}` : "In attesa della prima lettura utile"}
+        <span className="operator-device-tile__note" title={lastReadingAt ?? undefined}>
+          {reading ? (stale ? "Dato scaduto · " : "Lettura ") + reading : "In attesa di dati"}
         </span>
       </button>
       <div className="operator-device-tile__actions">
@@ -1956,7 +1965,8 @@ function OperatorDeviceGridPanel({
   error,
   availabilityRatio,
   selectedDeviceId,
-  pageDevices,
+  devices,
+  compact,
   totalDevices,
   devicePowerMap,
   deviceOverviewMap,
@@ -1974,7 +1984,8 @@ function OperatorDeviceGridPanel({
   error: string | null;
   availabilityRatio: string;
   selectedDeviceId: string | null;
-  pageDevices: Device[];
+  devices: Device[];
+  compact: boolean;
   totalDevices: number;
   devicePowerMap: DevicePowerMap;
   deviceOverviewMap: DeviceOverviewMap;
@@ -1987,6 +1998,14 @@ function OperatorDeviceGridPanel({
   onEditDevice: (device: Device) => void;
   onDeleteDevice: (device: Device) => void;
 }) {
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<OperatorDeviceStatusFilter>("all");
+  const [sort, setSort] = useState<OperatorDeviceSortMode>("status");
+  const [expanded, setExpanded] = useState(false);
+  const showGrid = !compact || expanded;
+  const pageDevices = useMemo(() =>
+    filterAndSortOperatorDevices(devices, devicePowerMap, search, status, sort),
+    [devices, devicePowerMap, search, status, sort]);
   const gridVariant =
     pageDevices.length <= 4 ? "operator-device-grid--compact" : "operator-device-grid--standard";
 
@@ -2055,7 +2074,25 @@ function OperatorDeviceGridPanel({
         </p>
       </button>
 
-      {pageDevices.length > 0 ? (
+      {compact && <button className="secondary-button" type="button" aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}>
+        {expanded ? "Nascondi inverter" : "Mostra inverter"} · {totalDevices}
+      </button>}
+      {showGrid && (totalDevices > 4 || search || status !== "all") && (
+        <div className="op-inventory">
+          <input type="search" aria-label="Cerca inverter per nome, modello o IP" placeholder="Nome, modello o IP"
+            value={search} onChange={event => setSearch(event.target.value)} />
+          <select aria-label="Filtra per stato" value={status}
+            onChange={event => setStatus(event.target.value as OperatorDeviceStatusFilter)}>
+            {OPERATOR_STATUS_FILTER_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          <select aria-label="Ordina inverter" value={sort}
+            onChange={event => setSort(event.target.value as OperatorDeviceSortMode)}>
+            {OPERATOR_SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </div>
+      )}
+      {showGrid && (pageDevices.length > 0 ? (
         <div className={`operator-device-grid ${gridVariant}`}>
           {pageDevices.map((device) => (
             <OperatorDeviceTile
@@ -2065,7 +2102,7 @@ function OperatorDeviceGridPanel({
               overview={deviceOverviewMap[device.device_id] ?? null}
               currentPower={devicePowerMap[device.device_id]}
               deleteBusy={deleteDeviceBusyId === device.device_id}
-              onSelect={() => onSelectDevice(device.device_id)}
+              onSelect={() => {setExpanded(false); onSelectDevice(device.device_id);}}
               onEdit={() => onEditDevice(device)}
               onDelete={() => onDeleteDevice(device)}
             />
@@ -2081,7 +2118,7 @@ function OperatorDeviceGridPanel({
                 ? "Nessun inverter corrisponde ai filtri."
                 : "Nessun dispositivo configurato."}
         </div>
-      )}
+      ))}
     </div>
   );
 }
@@ -3493,7 +3530,7 @@ function filterAndSortOperatorDevices(
       }
 
       const searchable = normalizeOperatorDeviceSearch(
-        `${device.name} ${device.brand} ${device.model} ${device.protocol} ${device.transport}`,
+        `${device.name} ${device.brand} ${device.model} ${device.protocol} ${device.transport} ${device.connection_settings.host ?? ""}`,
       );
       return searchable.includes(normalizedSearch);
     })
@@ -3502,13 +3539,17 @@ function filterAndSortOperatorDevices(
         return left.name.localeCompare(right.name, "it", { numeric: true });
       }
 
-      const leftPower = powerMap[left.device_id] ?? Number.NEGATIVE_INFINITY;
-      const rightPower = powerMap[right.device_id] ?? Number.NEGATIVE_INFINITY;
-      if (sortMode === "power_desc") {
+      const leftPower = powerMap[left.device_id];
+      const rightPower = powerMap[right.device_id];
+      if (sortMode !== "status" && (leftPower == null || rightPower == null)) {
+        return Number(leftPower == null) - Number(rightPower == null) ||
+          left.name.localeCompare(right.name, "it", { numeric: true });
+      }
+      if (sortMode === "power_desc" && leftPower != null && rightPower != null) {
         const powerDelta = rightPower - leftPower;
         return powerDelta !== 0 ? powerDelta : left.name.localeCompare(right.name, "it", { numeric: true });
       }
-      if (sortMode === "power_asc") {
+      if (sortMode === "power_asc" && leftPower != null && rightPower != null) {
         const powerDelta = leftPower - rightPower;
         return powerDelta !== 0 ? powerDelta : left.name.localeCompare(right.name, "it", { numeric: true });
       }
@@ -5596,6 +5637,8 @@ export default function App() {
   const requestInFlightRef = useRef(false);
   const fleetStatusRequestInFlightRef = useRef(false);
   const powerHistoryLoadedAtRef = useRef(0);
+  const dashboardModeRef = useRef(dashboardMode);
+  dashboardModeRef.current = dashboardMode;
   const powerHistoryRangeRef = useRef<PowerHistoryRangeSelection>(powerHistoryRange);
   const overviewLoadedAtRef = useRef(0);
   const overviewPollingCycleRef = useRef<string | null>(null);
@@ -5630,7 +5673,10 @@ export default function App() {
     }
   }, []);
 
-  async function loadDeviceOverviews(nextDevices: Device[]) {
+  async function loadDeviceOverviews(
+    nextDevices: Device[],
+    prefetched?: Promise<Record<string, DeviceOverview> | null>,
+  ) {
     if (nextDevices.length === 0) {
       if (isMountedRef.current) {
         setDevicePowerMap({});
@@ -5639,6 +5685,23 @@ export default function App() {
       return;
     }
 
+    if (dashboardModeRef.current === "operator") {
+      try {
+        const cached = await (prefetched ?? getCachedOverviews());
+        if (!cached) throw new Error("Cache non disponibile");
+        if (!isMountedRef.current) return;
+        const powers: DevicePowerMap = {};
+        for (const [id, overview] of Object.entries(cached)) {
+          powers[id] = overview.metrics.physical_measurements_available === false ||
+            overview.diagnostics.data_freshness === "missing" ? null : overview.metrics.power_kw;
+        }
+        setDeviceOverviewMap(cached);
+        setDevicePowerMap(powers);
+        return;
+      } catch {
+        // Compatibility with a previous backend during a rolling update.
+      }
+    }
     const overviewEntries = await Promise.all(
       nextDevices.map(async (device): Promise<[string, DeviceOverview | null]> => {
         try {
@@ -5684,13 +5747,29 @@ export default function App() {
     setError(null);
 
     try {
+      const fetchFleet = dashboardModeRef.current !== "operator";
       const currentPowerHistoryRange = powerHistoryRangeRef.current;
-      const shouldRefreshPowerHistory =
+      const shouldRefreshPowerHistory = fetchFleet && (
         showLoading ||
-        powerHistory === null ||
+        powerHistoryLoadedAtRef.current === 0 ||
         (currentPowerHistoryRange.isLive &&
           Date.now() - powerHistoryLoadedAtRef.current >=
-            getPowerHistoryRefreshMs(currentPowerHistoryRange.presetId));
+            getPowerHistoryRefreshMs(currentPowerHistoryRange.presetId)));
+      const summaryRequest = getDashboardSummary();
+      const deviceRequest = getDevices();
+      const initialCache = !fetchFleet && showLoading
+        ? getCachedOverviews().catch(() => null) : undefined;
+      let firstCards: Promise<void> | undefined;
+      if (!fetchFleet) {
+        // Publish primary data without waiting for health or the chart.
+        void Promise.all([summaryRequest, deviceRequest]).then(([summary, inventory]) => {
+          if (!isMountedRef.current) return;
+          setSummary(summary);
+          setDevices(inventory);
+          setLoading(false);
+          if (initialCache) firstCards = loadDeviceOverviews(inventory, initialCache);
+        }, () => { /* handled below */ });
+      }
       const [
         summaryResult,
         devicesResult,
@@ -5698,12 +5777,12 @@ export default function App() {
         fleetControlResult,
         systemHealthResult,
       ] = await Promise.allSettled([
-        getDashboardSummary(),
-        getDevices(),
+        summaryRequest,
+        deviceRequest,
         shouldRefreshPowerHistory
           ? getDashboardPowerHistory(buildPowerHistoryQuery(currentPowerHistoryRange))
           : Promise.resolve(null),
-        getFleetControlStatus(),
+        fetchFleet ? getFleetControlStatus() : Promise.resolve(null),
         getSystemHealth(),
       ]);
 
@@ -5743,10 +5822,10 @@ export default function App() {
 
       setSummary(nextSummary);
       setDevices(nextDevices);
-      setFleetControl(nextFleetControl);
+      if (fetchFleet) setFleetControl(nextFleetControl);
       setSystemHealth(nextSystemHealth);
       setSystemHealthError(nextSystemHealthError);
-      if (shouldRefreshPowerHistory) {
+      if (shouldRefreshPowerHistory && currentPowerHistoryRange === powerHistoryRangeRef.current) {
         powerHistoryLoadedAtRef.current = Date.now();
         if (nextPowerHistory !== null) {
           setPowerHistory(nextPowerHistory);
@@ -5764,11 +5843,12 @@ export default function App() {
         (nextOverviewCycle === null &&
           nowMs - overviewLoadedAtRef.current >= DASHBOARD_OVERVIEW_FALLBACK_REFRESH_MS);
 
+      if (showLoading) setLoading(false);
       if (shouldRefreshDeviceOverviews) {
         overviewDeviceSignatureRef.current = nextDeviceSignature;
         overviewPollingCycleRef.current = nextOverviewCycle;
         overviewLoadedAtRef.current = nowMs;
-        await loadDeviceOverviews(nextDevices);
+        await (firstCards ?? loadDeviceOverviews(nextDevices));
       }
     } catch (loadError) {
       if (!isMountedRef.current) {
@@ -5779,7 +5859,7 @@ export default function App() {
       setDeviceOverviewMap({});
       setPowerHistory(null);
       setPowerHistoryError(null);
-      setFleetControl(null);
+      if (dashboardModeRef.current !== "operator") setFleetControl(null);
       setSystemHealth(null);
       setSystemHealthError(null);
       setSummary(null);
@@ -6985,13 +7065,6 @@ export default function App() {
   const isOperatorMode = dashboardMode === "operator";
   const isDesktopLiteSidebarMode = dashboardMode === "lite" && !isCompactSidebarLayout;
   const showDesktopLiteSidebarToggle = isDesktopLiteSidebarMode;
-  const operatorDevices = filterAndSortOperatorDevices(
-    devices,
-    devicePowerMap,
-    "",
-    "all",
-    "status",
-  );
   const operatorOverview = selectedOverview ?? referenceDevice?.overview ?? null;
   const operatorPrimaryStatus = selectedDevice?.status ?? sceneStatus;
   const operatorPrimaryTitle = selectedDevice ? selectedDevice.name : "Sala operatore";
@@ -7078,7 +7151,8 @@ export default function App() {
       error={error}
       availabilityRatio={availabilityRatio}
       selectedDeviceId={selectedDeviceId}
-      pageDevices={operatorDevices}
+      devices={devices}
+      compact={isCompactSidebarLayout}
       totalDevices={devices.length}
       devicePowerMap={devicePowerMap}
       deviceOverviewMap={deviceOverviewMap}
@@ -7627,37 +7701,7 @@ export default function App() {
                   ) : (
                     <div className="operator-plant-dashboard">
                       <section className="stage-panel stage-panel--history operator-plant-chart-panel">
-                      <div className="stage-header">
-                        <div>
-                          <p className="panel-kicker">Vista impianto</p>
-                          <h2>Potenza totale e inverter</h2>
-                          <p className="stage-copy">
-                            Trend live della produzione complessiva e delle singole macchine.
-                          </p>
-                        </div>
-                        <span className="panel-meta">
-                          {powerHistory?.device_series.length ?? 0} inverter tracciati
-                        </span>
-                      </div>
-                      <PowerHistoryChart
-                        labels={powerHistory?.labels ?? []}
-                        series={fleetChartSeries}
-                        loading={loading}
-                        errorMessage={powerHistoryError}
-                        emptyTitle="Storico potenza non ancora disponibile"
-                        emptyMessage="La dashboard operatore mostrerà totale e singoli inverter non appena il backend avrà campioni reali di potenza."
-                        {...OPERATOR_PLANT_CHART_EMPTY_STATE}
-                        height={360}
-                        rangePreset={powerHistoryRange.presetId}
-                        rangeStart={powerHistoryRange.startIso}
-                        rangeEnd={powerHistoryRange.endIso}
-                        rangeIsLive={powerHistoryRange.isLive}
-                        rangeMode={powerHistoryRange.mode}
-                        onRangePresetChange={handlePowerHistoryRangePresetChange}
-                        onRangeShift={handlePowerHistoryRangeShift}
-                        onRangeJumpToLive={handlePowerHistoryJumpToLive}
-                        onRangeCustomApply={handlePowerHistoryCustomRangeApply}
-                      />
+                        <OperatorPowerChart />
                       </section>
                       <div className="operator-plant-dashboard__grid">
                         <OperatorCommissioningReadinessPanel

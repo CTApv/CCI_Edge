@@ -166,6 +166,15 @@ class DashboardServiceTests(unittest.TestCase):
             ),
         ):
             history = service.get_fleet_power_history()
+            compact = service.get_fleet_power_history(compact=True)
+            self.assertEqual(compact.labels, history.labels)
+            self.assertEqual(compact.total_series.values, history.total_series.values)
+            self.assertEqual(compact.total_series.timestamps, [])
+            self.assertEqual(history.total_series.timestamps, history.labels)
+            for original, small in zip(history.device_series, compact.device_series, strict=True):
+                self.assertEqual(original.values, small.values)
+                self.assertEqual(original.timestamps, history.labels)
+                self.assertEqual(small.timestamps, [])
             device_history = service.get_device_power_history("inv-bad")
 
         self.assertEqual(history.total_series.values, [300.0, 310.0])

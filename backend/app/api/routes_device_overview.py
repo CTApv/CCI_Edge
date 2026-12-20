@@ -7,6 +7,11 @@ router = APIRouter(prefix="/api/devices", tags=["devices"])
 device_overview_service = DeviceOverviewService()
 
 
+@router.get("/cached-overviews")
+def cached_overviews() -> dict[str, DeviceOverviewResponse]:
+    return device_overview_service.cached_overviews()
+
+
 @router.get("/{device_id}/overview", response_model=DeviceOverviewResponse)
 def get_device_overview(
     device_id: str,

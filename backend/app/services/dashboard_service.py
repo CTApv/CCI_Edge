@@ -185,6 +185,7 @@ class DashboardService:
     def get_fleet_power_history(
         self,
         *,
+        compact: bool = False,
         start_timestamp: str | None = None,
         end_timestamp: str | None = None,
         max_points: int | None = None,
@@ -230,7 +231,7 @@ class DashboardService:
                 PowerHistorySeries(
                     device_id=device.device_id,
                     label=device.name,
-                    timestamps=labels,
+                    timestamps=[] if compact else labels,
                     values=rounded_values,
                 )
             )
@@ -240,7 +241,7 @@ class DashboardService:
 
         total_series = PowerHistorySeries(
             label="Potenza totale",
-            timestamps=labels,
+            timestamps=[] if compact else labels,
             values=[round(totals_by_timestamp[timestamp], 3) for timestamp in labels],
         )
 

@@ -1087,9 +1087,12 @@ export const getDeviceOverview = (
       refresh: options?.refresh ?? true,
     })}`,
   );
-export const getDashboardPowerHistory = (query?: PowerHistoryQuery) =>
+export const getCachedOverviews = () =>
+  request<Record<string, DeviceOverview>>("/devices/cached-overviews");
+
+export const getDashboardPowerHistory = (query?: PowerHistoryQuery & { compact?: boolean }, signal?: AbortSignal) =>
   request<FleetPowerHistoryResponse>(
-    `/dashboard/power-history${buildQueryString(query)}`,
+    `/dashboard/power-history${buildQueryString(query)}`, { signal },
   );
 export const getDevicePowerHistory = (deviceId: string, query?: PowerHistoryQuery) =>
   request<DevicePowerHistoryResponse>(

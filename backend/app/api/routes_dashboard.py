@@ -19,11 +19,13 @@ def get_dashboard_active_power() -> DashboardActivePowerResponse:
 
 @router.get("/power-history", response_model=FleetPowerHistoryResponse)
 def get_dashboard_power_history(
+    compact: bool = False,
     start: str | None = Query(default=None),
     end: str | None = Query(default=None),
     max_points: int | None = Query(default=240, ge=32, le=900),
 ) -> FleetPowerHistoryResponse:
     return dashboard_service.get_fleet_power_history(
+        compact=compact,
         start_timestamp=start,
         end_timestamp=end,
         max_points=max_points,
