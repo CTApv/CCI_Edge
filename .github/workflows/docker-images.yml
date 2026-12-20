@@ -160,7 +160,7 @@ jobs:
           name: image-manifest-${{ matrix.component }}
           path: image-manifest.json
 
-      - name: Export verified ARM64 image for LAN installation
+      - name: Verify published ARM64 image
         env:
           IMAGE: ${{ matrix.image }}
           DIGEST: ${{ steps.publish.outputs.digest }}
@@ -170,15 +170,3 @@ jobs:
           docker pull --platform linux/arm64 "${IMAGE}@${DIGEST}"
           docker tag "${IMAGE}@${DIGEST}" "${IMAGE}:${VERSION}"
           test "$(docker image inspect "${IMAGE}:${VERSION}" --format '{{.Architecture}}')" = arm64
-          archive="pv-guardian-${COMPONENT}-${VERSION}-arm64.docker.tar.gz"
-          docker image inspect "${IMAGE}:${VERSION}" > "${COMPONENT}-image-inspect.json"
-          docker save "${IMAGE}:${VERSION}" | gzip > "$archive"
-          sha256sum "$archive" > "${COMPONENT}-SHA256SUMS"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: image-archive-${{ matrix.component }}
-          path: |
-            pv-guardian-*-arm64.docker.tar.gz
-            *-image-inspect.json
-            *-SHA256SUMS
-          retention-days: 7
