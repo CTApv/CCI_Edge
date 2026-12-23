@@ -440,6 +440,10 @@ def build_goodwe_models(protocol: str, transport: str) -> list[InverterModel]:
             "test_count": 8,
         }
         return [
+            build_goodwe_ht_model({
+                **grid_defaults, "unit_id": 2, "timeout_seconds": 4,
+                "retries": 0, "heartbeat_interval_seconds": 15,
+            }, tcp_250=True),
             InverterModel(
                 brand=GOODWE_BRAND,
                 model=GOODWE_GRID_TIED_STANDARD_MODEL,
@@ -480,10 +484,12 @@ def build_goodwe_models(protocol: str, transport: str) -> list[InverterModel]:
     return []
 
 
-def build_goodwe_ht_model(defaults: dict) -> InverterModel:
-    """HT native register map, verified on GW100K-HT units at addresses 2 and 3."""
+def build_goodwe_ht_model(defaults: dict, *, tcp_250: bool = False) -> InverterModel:
+    """Native HT map shared by serial GW100K and gateway-connected GW250K."""
     return InverterModel(
-        brand="GOODWE", model="GW100K-HT", protocol="modbus_rtu", transport="serial",
+        brand=GOODWE_BRAND, model="GW250K-HT" if tcp_250 else "GW100K-HT",
+        protocol="modbus_tcp" if tcp_250 else "modbus_rtu",
+        transport="tcp" if tcp_250 else "serial",
         defaults={**defaults, "test_function": "holding", "test_register": 512,
                   "test_count": 8},
         telemetry_points=[
@@ -498,17 +504,18 @@ def build_goodwe_ht_model(defaults: dict) -> InverterModel:
             telemetry_point("status", "Stato inverter", 35758, 1, "uint16",
                             section="Stato", summary_metric="status", heartbeat=True),
             telemetry_point("active_power_limit_pct", "Limite potenza impostato", 41480, 1,
-                            "uint16", unit="%", section="Controllo", command="active_power_limit"),
+                            "uint16", unit="%", section="Controllo", command=None if tcp_250 else "active_power_limit"),
         ],
-        command_points=[
+        command_points=[] if tcp_250 else [
             command_point("active_power_limit", "Limite potenza attiva", 41480, "uint16",
                           unit="%", section="Controllo", min_value=0, max_value=100, step=1),
         ],
         catalog_meta={
-            "rated_power_kw": 100, "field_tested": True,
+            "rated_power_kw": 250 if tcp_250 else 100, "field_tested": True,
             "verification_status": "field_verified",
             "source_document": "GoodWe Modbus Protocol of Inverter HT Series, Customer Version",
-            "source_version": "0.1, 2021-03-09", "last_reviewed_at": "2026-12-09",
-            "notes": "Identity, power, frequency, energy, status and limit readback verified on two GW100K-HT units. Power writes require field validation.",
+            "source_version": "0.1, 2021-03-09", "last_reviewed_at": "2026-12-23" if tcp_250 else "2026-12-09",
+            "notes": "Telemetry and limit readback verified on eight GW250K-HT units over Modbus TCP."
+            if tcp_250 else "Identity, power, frequency, energy, status and limit readback verified on two GW100K-HT units. Power writes require field validation.",
         },
     )

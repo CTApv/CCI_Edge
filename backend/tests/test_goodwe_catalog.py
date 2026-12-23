@@ -18,6 +18,19 @@ from app.services.inverter_profile_resolver import inverter_profile_resolver
 
 
 class GoodWeCatalogTests(unittest.TestCase):
+    def test_gw250k_ht_tcp_telemetry(self):
+        ht = self._find_build_model("GW250K-HT", "modbus_tcp", "tcp")
+        self.assertIn(ht, get_inverter_catalog())
+        self.assertEqual(ht.catalog_meta["rated_power_kw"], 250)
+        self.assertEqual(ht.defaults["port"], 502)
+        self.assertEqual(ht.command_points, [])
+        points = {p.key: p for p in ht.telemetry_points}
+        self.assertEqual(points["device_serial_number"].address, 512)
+        self.assertEqual(points["active_power_kw"].address, 32080)
+        self.assertAlmostEqual(0x25BD * points["active_power_kw"].scale, 9.661)
+        self.assertAlmostEqual(0x1387 * points["mains_frequency_hz"].scale, 49.99)
+        self.assertEqual(points["active_power_limit_pct"].address, 41480)
+
     def test_bms_profile_uses_goodwe_brand_and_manual_scaling(self) -> None:
         model = self._find_build_model(GOODWE_BMS_MODEL, "modbus_rtu", "serial")
         telemetry_points = {point.key: point for point in model.telemetry_points}
