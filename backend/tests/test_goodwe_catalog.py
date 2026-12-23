@@ -23,7 +23,15 @@ class GoodWeCatalogTests(unittest.TestCase):
         self.assertIn(ht, get_inverter_catalog())
         self.assertEqual(ht.catalog_meta["rated_power_kw"], 250)
         self.assertEqual(ht.defaults["port"], 502)
-        self.assertEqual(ht.command_points, [])
+        command, = ht.command_points
+        self.assertEqual(command.address, 41480)
+        self.assertEqual(command.key, "active_power_limit")
+        self.assertTrue(command.protocol_meta["force_multi_write"])
+        for value in (0, 47, 100):
+            self.assertIsNotNone(active_power_limit_resolver.resolve_for_write(ht, value))
+            self.assertEqual(inverter_io_service._encode_command_value(value, command), [value])
+        readback = active_power_limit_readback_resolver.resolve_point(ht)
+        self.assertEqual(readback.telemetry_point.address, command.address)
         points = {p.key: p for p in ht.telemetry_points}
         self.assertEqual(points["device_serial_number"].address, 512)
         self.assertEqual(points["active_power_kw"].address, 32080)

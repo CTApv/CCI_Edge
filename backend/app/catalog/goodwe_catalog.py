@@ -504,9 +504,9 @@ def build_goodwe_ht_model(defaults: dict, *, tcp_250: bool = False) -> InverterM
             telemetry_point("status", "Stato inverter", 35758, 1, "uint16",
                             section="Stato", summary_metric="status", heartbeat=True),
             telemetry_point("active_power_limit_pct", "Limite potenza impostato", 41480, 1,
-                            "uint16", unit="%", section="Controllo", command=None if tcp_250 else "active_power_limit"),
+                            "uint16", unit="%", section="Controllo", command="active_power_limit"),
         ],
-        command_points=[] if tcp_250 else [
+        command_points=[
             command_point("active_power_limit", "Limite potenza attiva", 41480, "uint16",
                           unit="%", section="Controllo", min_value=0, max_value=100, step=1),
         ],
@@ -515,7 +515,7 @@ def build_goodwe_ht_model(defaults: dict, *, tcp_250: bool = False) -> InverterM
             "verification_status": "field_verified",
             "source_document": "GoodWe Modbus Protocol of Inverter HT Series, Customer Version",
             "source_version": "0.1, 2021-03-09", "last_reviewed_at": "2026-12-23" if tcp_250 else "2026-12-09",
-            "notes": "Telemetry and limit readback verified on eight GW250K-HT units over Modbus TCP."
+            "notes": "Telemetry and limit readback verified on nine GW250K-HT units over Modbus TCP. FC16 command, 0-100%."
             if tcp_250 else "Identity, power, frequency, energy, status and limit readback verified on two GW100K-HT units. Power writes require field validation.",
         },
     )
