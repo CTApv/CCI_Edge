@@ -17,6 +17,7 @@ def is_gt500_family(brand: str, model: str) -> bool:
 
 
 GT500_FIELD_FIRMWARE = (0x0710, 0x0C0D)
+GT500_SUPPORTED_FIRMWARES = (GT500_FIELD_FIRMWARE, (0x0840, 0x0C0D))
 GT250_SUPPORTED_FIRMWARE = (0x1104, 0x250E)
 GT500_SYSTEM_STATES = {0: "Inizializzazione", 1: "Disabilitato", 2: "Attesa DC", 3: "Avvio",
     4: "Produzione MPPT", 5: "Corrente manuale", 6: "Test matrice", 7: "Guasto"}
@@ -78,7 +79,7 @@ def build_xantrex_gt500_models(protocol: str, transport: str) -> list[InverterMo
                     "field_tested": name == GT500_E_MODELS[0], "source_document": "Schneider/Xantrex 975-0582-01-01",
                     "source_version": "Giugno 2010 Rev B, tabella 1-1", "source_url": GT500_E_SOURCE,
                     "last_reviewed_at": "2026-11-27", "operational": True, "discovery_enabled": False, "scope": "pvgt_mppt_control",
-                    "notes": "GT500 E collaudato su gateway Schneider XAGT10042ED, firmware inverter 0710/0C0D. Abilitare xantrex_pvgt_control_enabled solo dopo verifica della mappa sul sito. Limite corrente MPPT persistente, non APC ID 85/86; nessuna scadenza automatica. Una sola sessione TCP condivisa da polling e comandi. Guasti sospendono i comandi. Variante GI da collaudare separatamente."}))
+                    "notes": "Ricerca TCP mirata GT500 E con lettura completa. Firmware 0840/0C0D con comando MPPT da collaudare in campo. GT500 E collaudato su gateway Schneider XAGT10042ED, firmware inverter 0710/0C0D. Abilitare xantrex_pvgt_control_enabled solo dopo verifica della mappa sul sito. Limite corrente MPPT persistente, non APC ID 85/86; nessuna scadenza automatica. Una sola sessione TCP condivisa da polling e comandi. Guasti sospendono i comandi. Variante GI da collaudare separatamente."}))
             if gt250:
                 profiles[-1].catalog_meta.update(series="GT250 E / gateway PVGT",
                     verification_status="documented_not_field_tested", field_tested=False,

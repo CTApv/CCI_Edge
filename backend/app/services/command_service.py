@@ -1,3 +1,4 @@
+from app.catalog.xantrex_gt500_catalog import GT500_GATEWAY_DRIVER
 from app.logger import get_logger
 from app.schemas.command_schemas import ActivePowerLimitRequest, CommandResponse
 from app.services.active_power_limit_resolver import active_power_limit_resolver
@@ -256,6 +257,13 @@ class CommandService:
         diagnostics: dict[str, str | int | float | bool],
         record_audit: bool = True,
     ) -> CommandResponse:
+        if (not success and diagnostics.get("driver") == GT500_GATEWAY_DRIVER
+                and diagnostics.get("write_attempted") is False):
+            block = diagnostics.get("pvgt_block")
+            if block == "consent":
+                message = "Comando non inviato. Consenso PVGT disabilitato su PV Guardian."
+            elif block == "firmware":
+                message = "Comando non inviato. Il driver supporta questo firmware solo in lettura."
         if record_audit:
             self._record_command_event(
                 success=success,

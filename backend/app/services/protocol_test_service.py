@@ -11,6 +11,7 @@ from time import perf_counter, sleep
 from uuid import uuid4
 
 from pymodbus import FramerType
+from pymodbus.exceptions import ModbusException
 from pymodbus.client import ModbusTcpClient
 
 from app.catalog.aurora_catalog import resolve_aurora_candidate_profiles
@@ -590,6 +591,12 @@ class ProtocolTestService:
             preferred_brand=payload.preferred_brand,
             preferred_model=payload.preferred_model,
         )
+        from app.catalog.xantrex_gt500_catalog import GT500_E_MODELS
+        targeted_pvgt = (
+            gateway_protocol_mode == "tcp"
+            and payload.preferred_brand == "Xantrex"
+            and payload.preferred_model == GT500_E_MODELS[0]
+        )
         started_at = perf_counter()
         request_count = 0
         results: list[DeviceDiscoveryTcpResult] = []
@@ -602,7 +609,7 @@ class ProtocolTestService:
         with ThreadPoolExecutor(max_workers=min(MODBUS_TCP_DISCOVERY_MAX_WORKERS, len(endpoints) or 1)) as executor:
             futures = {
                 executor.submit(
-                    self._discover_tcp_endpoint,
+                    self._discover_pvgt_endpoint if targeted_pvgt else self._discover_tcp_endpoint,
                     host=host,
                     port=port,
                     unit_ids=payload.unit_ids,
@@ -1176,6 +1183,40 @@ class ProtocolTestService:
                              if unit == 126 else f"SMA CORE1 · modello 9338 · ID {unit}"),
             raw_values=words[:4], candidate_brands=["SMA"], candidate_profile_count=1,
             candidate_profiles=self._preview_candidate_profiles((PROFILE,)))
+
+    def _discover_pvgt_endpoint(self, *, host, port, unit_ids, timeout_seconds, **kwargs):
+        from app.catalog.xantrex_gt500_catalog import (
+            GT500_E_MODELS, GT500_SUPPORTED_FIRMWARES,
+        )
+        from app.services.connection_manager import connection_manager
+        from app.services.xantrex_gt500_service import xantrex_gt500_service
+
+        results = []
+        attempts = 0
+        for unit in unit_ids:
+            if self._protocol_operation_cancel_requested():
+                break
+            if not 1 <= unit <= 247:
+                continue
+            attempts += 1
+            try:
+                words = connection_manager.execute_modbus_tcp(
+                    host, port, timeout=timeout_seconds, retries=0, operation_kind="poll",
+                    operation=lambda client, uid=unit: xantrex_gt500_service._read(client, uid),
+                )
+            except (OSError, RuntimeError, ValueError, ModbusException):
+                continue
+            fw = tuple(words[6:8])
+            if fw not in GT500_SUPPORTED_FIRMWARES:
+                continue
+            profile = ("Xantrex", GT500_E_MODELS[0], "modbus_tcp", "tcp")
+            results.append(DeviceDiscoveryTcpResult(
+                host=host, port=port, unit_id=unit, register=0, function="holding",
+                raw_values=words, candidate_brands=["Xantrex"], candidate_profile_count=1,
+                signature_label=f"PVGT {fw[0]:04X}/{fw[1]:04X}",
+                candidate_profiles=self._preview_candidate_profiles((profile,)),
+            ))
+        return results, attempts
 
     def _discover_tcp_endpoint(
         self,

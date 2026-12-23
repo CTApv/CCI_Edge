@@ -44,7 +44,15 @@ Anche i cicli rapidi conservano stati e riferimento.
 Le scale di potenza sono state confrontate con tensione/corrente DC e risposta
 alla limitazione in campo; il collaudo non e una taratura metrologica.
 Contatori energia e correnti AC restano esclusi in attesa di validazione.
-Il polling non esegue scritture e non partecipa all'identificazione automatica.
+Il polling non esegue scritture. Per la ricerca TCP selezionare Xantrex e
+GT500 E / PVGT12542EDI. La ricerca mirata legge 34 registri sulla sessione
+condivisa, verifica stati e firma firmware e propone il profilo per 0710/0C0D
+e 0840/0C0D. La ricerca generica a un registro resta esclusa.
+
+Il firmware 0840/0C0D e' stato osservato in lettura su due inverter.
+Il driver accetta anche questa firma con consenso locale esplicito. La scrittura MPPT resta da collaudare in campo. Un valore letto al 100%
+non dimostra la modulazione AC. Per la flotta il consenso PVGT e' necessario
+e il firmware viene controllato anche nella telemetria disponibile.
 
 ## Comando e rilettura
 

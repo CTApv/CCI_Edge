@@ -258,3 +258,103 @@ class XantrexGt500ControlTests(unittest.TestCase):
         cache = SimpleNamespace(telemetry=[SimpleNamespace(key='fault_code', value=53, quality='valid')])
         with patch('app.services.device_runtime.resolve_communication_state', return_value='online'), patch('app.services.device_runtime.resolve_data_freshness', return_value='fresh'):
             self.assertEqual(resolve_runtime_status(self.device, cache, Mock()), 'fault')
+
+
+class FrisaGt500Tests(unittest.TestCase):
+    setUp = XantrexGt500ControlTests.setUp
+    write = XantrexGt500ControlTests.write
+
+    def test_gt500_missing_consent_blocks_both_revisions_before_io(self):
+        self.device.connection_settings.pop('xantrex_pvgt_control_enabled')
+        for high in (0x0710, 0x0840):
+            with self.subTest(high=high):
+                self.client.read_holding_registers.return_value.registers[6] = high
+                result = self.write(50)
+                self.assertFalse(result.success)
+                self.assertFalse(result.diagnostics['write_attempted'])
+                self.client.read_holding_registers.assert_not_called()
+                self.client.write_registers.assert_not_called()
+
+    def test_changed_firmware_cannot_confirm_even_matching_limit(self):
+        before = XantrexGt500ControlTests.response(self)
+        after = XantrexGt500ControlTests.response(self, limit=50)
+        after.registers[6] = 0x0840
+        self.client.read_holding_registers.side_effect = [before, after]
+        result = self.write(50)
+        self.assertFalse(result.success)
+        self.assertTrue(result.diagnostics['write_accepted'])
+        self.assertFalse(result.diagnostics['readback_confirmed'])
+        self.client.write_registers.assert_called_once()
+
+    def test_pvgt_rejection_messages_and_combined_fleet_reason(self):
+        from app.services.command_service import CommandService
+        from app.services.fleet_dispatch_service import FleetDispatchService
+        self.device.device_id = 'frisa'
+        self.client.read_holding_registers.return_value.registers[6] = 0x0841
+        for consent, expected in [(True, 'solo in lettura'), (False, 'Consenso PVGT')]:
+            self.device.connection_settings['xantrex_pvgt_control_enabled'] = consent
+            result = self.write(50)
+            response = CommandService()._build_response(
+                result.success, 'Modbus TCP command failed.', 'frisa', 'active_power_limit',
+                result.diagnostics, record_audit=False)
+            self.assertIn(expected, response.message)
+        points = [SimpleNamespace(key='software_version_high', value=2113),
+                  SimpleNamespace(key='software_version_low', value=3085)]
+        with patch('app.services.fleet_dispatch_service.live_cache.get',
+                   return_value=SimpleNamespace(telemetry=points)):
+            reason = FleetDispatchService()._resolve_target(self.device, 50).eligibility_reason
+            self.assertIn('0841/0C0D', reason)
+            self.assertIn('disabilitato', reason)
+        self.client.write_registers.assert_not_called()
+
+    def test_gt500_field_readings_and_firmware_isolation(self):
+        from app.services.fleet_dispatch_service import FleetDispatchService
+        frame = [0,4,4,0,4,3,2112,3085,4,4,0,4,312,310,309,97,97,98,386,38,3,
+                 670,63,415,500,0,0,54722,1489,0,0,100,0,0]
+        self.client.read_holding_registers.return_value.registers = frame
+        self.device.device_id = 'gt500-test'
+        self.device.name = 'GT500'
+        with patch('app.services.xantrex_gt500_service.connection_manager.execute_modbus_tcp',
+                   side_effect=lambda *a, **kw: kw['operation'](self.client)):
+            data = inverter_io_service.read_active_power_only(self.device, self.gateway)
+        self.assertAlmostEqual(data.values['active_power_kw'], 38.6)
+        self.assertEqual(data.values['active_power_limit'], 100)
+        self.client.write_registers.assert_not_called()
+        points = [SimpleNamespace(key='software_version_high', value=0x0710),
+                  SimpleNamespace(key='software_version_low', value=0x0C0D)]
+        with patch('app.services.fleet_dispatch_service.live_cache.get',
+                   return_value=SimpleNamespace(telemetry=points)):
+            self.assertEqual(FleetDispatchService()._resolve_target(self.device, 50).eligibility, 'eligible')
+
+    def test_frisa_write_and_fleet_gate(self):
+        from app.services.fleet_dispatch_service import FleetDispatchService
+        frames = [XantrexGt500ControlTests.response(self, limit=n) for n in (100, 50)]
+        for frame in frames:
+            frame.registers[6] = 0x0840
+        self.client.read_holding_registers.side_effect = frames
+        self.assertTrue(self.write(50).success)
+        self.client.write_registers.assert_called_once()
+        self.device.device_id = 'frisa'
+        points = [SimpleNamespace(key='software_version_high', value=2112.0),
+                  SimpleNamespace(key='software_version_low', value=3085.0)]
+        with patch('app.services.fleet_dispatch_service.live_cache.get',
+                   return_value=SimpleNamespace(telemetry=points)):
+            target = FleetDispatchService()._resolve_target(self.device, 50)
+            self.assertEqual(target.eligibility, 'eligible')
+        self.device.connection_settings.pop('xantrex_pvgt_control_enabled')
+        self.assertEqual(FleetDispatchService()._resolve_target(self.device, 50).eligibility, 'ineligible')
+
+    def test_gt500_targeted_discovery_requires_complete_known_frame(self):
+        from app.schemas.protocol_schemas import DeviceDiscoveryTcpRequest
+        payload = DeviceDiscoveryTcpRequest(host_start='127.0.0.1', host_end='127.0.0.1',
+            port_start=502, port_end=502, unit_ids=[1], timeout_seconds=2, retries=0,
+            preferred_brand='Xantrex', preferred_model=GT500_E_MODELS[0])
+        with patch('app.services.connection_manager.connection_manager.execute_modbus_tcp',
+                   side_effect=lambda *a, **kw: kw['operation'](self.client)):
+            for high, expected in [(0x0840, 1), (0x0710, 1), (999, 0)]:
+                self.client.read_holding_registers.return_value.registers[6] = high
+                result = ProtocolTestService()._discover_tcp(payload)
+                self.assertEqual(len(result.results), expected)
+            self.client.read_holding_registers.return_value.registers = [0]
+            self.assertFalse(ProtocolTestService()._discover_tcp(payload).results)
+        self.client.write_registers.assert_not_called()

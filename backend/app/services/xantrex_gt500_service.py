@@ -7,7 +7,7 @@ from time import monotonic, sleep
 from pymodbus.exceptions import ConnectionException, ModbusIOException
 
 from app.catalog.xantrex_gt500_catalog import (
-    GT250_E_MODELS, PVGT_MODELS, GT500_GATEWAY_DRIVER, GT500_FIELD_FIRMWARE, GT250_SUPPORTED_FIRMWARE,
+    GT250_E_MODELS, PVGT_MODELS, GT500_GATEWAY_DRIVER, GT500_SUPPORTED_FIRMWARES, GT250_SUPPORTED_FIRMWARE,
     build_gt500_gateway_points, build_gt500_gateway_commands,
 )
 from app.core.connection_settings import get_poll_timeout_seconds
@@ -160,9 +160,10 @@ class XantrexGt500Service:
         try:
             host, port, unit = self._endpoint(device)
             gt250 = device.model in GT250_E_MODELS
-            expected_firmware = GT250_SUPPORTED_FIRMWARE if gt250 else GT500_FIELD_FIRMWARE
+            supported = (GT250_SUPPORTED_FIRMWARE,) if gt250 else GT500_SUPPORTED_FIRMWARES
             self._validate_point(point, {p.key: p for p in build_gt500_gateway_commands()})
             if device.connection_settings.get("xantrex_pvgt_control_enabled") is not True:
+                diagnostics["pvgt_block"] = "consent"
                 raise ValueError("Controllo PVGT non abilitato: confermare prima la mappa del gateway sul sito.")
             if not math.isfinite(value) or not 0 <= value <= 100:
                 raise ValueError("Limite MPPT fuori intervallo 0-100%.")
@@ -178,7 +179,9 @@ class XantrexGt500Service:
                         self._read_gt250(client, unit, self._gt250_deadline(device), diagnostics=diagnostics)
                         if gt250 else self._read(client, unit)
                     )
-                    if tuple(before[6:8]) != expected_firmware:
+                    expected_firmware = tuple(before[6:8])
+                    if expected_firmware not in supported:
+                        diagnostics["pvgt_block"] = "firmware"
                         raise ValueError("Firmware PVGT non supportato per la scrittura MPPT su questo modello.")
                     if before[3] or before[2] == 7:
                         raise ValueError(f"Inverter in guasto 0x{before[3]:04X}: comando sospeso.")
