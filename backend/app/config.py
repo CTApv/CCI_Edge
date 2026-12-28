@@ -35,6 +35,13 @@ class Settings:
         self.modbus_tcp_slave_enabled = _env_bool("PV_EDGE_MANAGER_MODBUS_TCP_SLAVE_ENABLED", True)
         self.modbus_tcp_slave_host = os.getenv("PV_EDGE_MANAGER_MODBUS_TCP_SLAVE_HOST", "0.0.0.0")
         self.modbus_tcp_slave_port = int(os.getenv("PV_EDGE_MANAGER_MODBUS_TCP_SLAVE_PORT", "15020"))
+        # Legacy bridge installations pass HOST and PORT but no publication metadata.
+        self.slave_docker_bind = os.getenv("PV_EDGE_MANAGER_MODBUS_TCP_SLAVE_BIND") or None
+        self.slave_docker_managed = bool(self.slave_docker_bind) or (
+            Path("/.dockerenv").exists()
+            and "PV_EDGE_MANAGER_MODBUS_TCP_SLAVE_PORT" in os.environ
+            and os.getenv("PV_EDGE_MANAGER_MODBUS_TCP_SLAVE_HOST") == "0.0.0.0"
+        )
         self.modbus_tcp_slave_unit_id = int(os.getenv("PV_EDGE_MANAGER_MODBUS_TCP_SLAVE_UNIT_ID", "1"))
         self.fleet_dispatch_interval_seconds = float(
             os.getenv("PV_EDGE_MANAGER_FLEET_DISPATCH_INTERVAL_SECONDS", "5"),

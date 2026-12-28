@@ -20,6 +20,35 @@ File principali:
 /opt/pv-edge-manager-docker/current
 ```
 
+## Slave CCI in Docker
+
+Per le nuove installazioni di produzione la porta predefinita è 10502. Il processo
+ascolta su 0.0.0.0 dentro il container. Per limitare l’accesso alla rete CCI,
+impostare in `compose.env` l’indirizzo locale del gateway verificato con `ip -br -4 addr`.
+Esempio per un gateway con eno1 su 10.56.69.100.
+
+```dotenv
+PV_EDGE_MANAGER_MODBUS_TCP_SLAVE_BIND=10.56.69.100:10502
+PV_EDGE_MANAGER_MODBUS_TCP_SLAVE_PORT=10502
+```
+
+Un bind privo di IP pubblica la porta su tutte le interfacce Docker. L’IP del
+client CCI, per esempio 10.56.69.1, è remoto. Il backend usa il target Compose
+anche se SQLite conserva un vecchio host. Unit ID, abilitazione e parametri CCI
+restano configurabili. Prima delle modifiche salvare configurazione e database.
+
+Usare lo script `deployment/docker/deploy-compose-release.sh` della nuova release
+con Python 3 sul gateway. Se la vecchia coppia è 15020:15020 e il database indica
+10502, lo script allinea entrambe le porte conservando l’eventuale IP di bind.
+Il pilot 15021:15020 e le pubblicazioni personalizzate rimangono invariate.
+Lo script verifica listener e pubblicazione Docker, con rollback se la verifica
+fallisce. Lo stato del client CCI va verificato separatamente.
+
+Aggiornando solo i tag delle immagini con il vecchio Compose la porta pubblicata
+non cambia. Se si usa questo percorso, allineare BIND e PORT nel file attivo,
+ricreare il backend e verificare `docker port pv-guardian-backend` e
+`/api/fleet-control/status`. Controllare anche il traffico del client reale.
+
 ## Stato production atteso
 
 ```sh
@@ -37,7 +66,7 @@ Atteso:
 - Legacy backend/nginx `inactive` + `disabled`.
 - `pv-guardian-backend` healthy.
 - `pv-guardian-web` healthy.
-- porte `80`, `8000`, `15020` esposte da Docker.
+- porte `80`, `8000` e porta CCI configurata esposte da Docker.
 
 ## Verifiche rapide
 
@@ -45,7 +74,7 @@ Atteso:
 curl -fsS http://127.0.0.1:8000/api/health
 curl -fsSI http://127.0.0.1/ | grep -i 'X-PV-Guardian-Frontend: docker'
 curl -fsS http://127.0.0.1:8000/api/system/health | python3 -m json.tool | sed -n '1,30p'
-ss -ltnp | grep -E ':80|:8000|:15020'
+ss -ltnp | grep -E ':80|:8000|:10502|:15020'
 ```
 
 Da PC:
@@ -53,7 +82,7 @@ Da PC:
 ```powershell
 Invoke-WebRequest -UseBasicParsing http://192.168.2.116/
 Invoke-WebRequest -UseBasicParsing http://192.168.2.116:8000/api/health
-Test-NetConnection 192.168.2.116 -Port 15020
+Test-NetConnection 192.168.2.116 -Port 10502  # adattare al bind del sito
 ```
 
 ## Aggiornamento controllato
@@ -125,7 +154,7 @@ I nuovi device non devono partire da legacy. Flusso previsto:
 5. creare `compose.env` production;
 6. creare `app.env`;
 7. deploy da GHCR;
-8. verificare health/API/web/porta `15020` e `/api/system/network-config`;
+8. verificare health/API/web/porta CCI configurata e `/api/system/network-config`;
 9. assegnare dalla dashboard i ruoli LAN `cci` e `internet_inverter`;
 10. registrare Edge ID, MAC LAN e IP Tailscale nell'admin.
 

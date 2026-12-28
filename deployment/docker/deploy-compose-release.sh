@@ -224,6 +224,18 @@ if [ -n "$RELEASE_VERSION" ]; then
   upsert_env_value PV_EDGE_MANAGER_VERSION "$RELEASE_VERSION"
 fi
 
+CCI_CHECK="$RELEASE_DIR/deployment/docker/cci_endpoint.py"
+if [ -f "$CCI_CHECK" ]; then
+  # Only migrate the old identical 15020 pair when SQLite explicitly requests 10502.
+  CCI_BIND="$(compose_release config --format json | python3 "$CCI_CHECK" plan)"
+  if [ -n "$CCI_BIND" ]; then
+    backup_compose_env
+    upsert_env_value PV_EDGE_MANAGER_MODBUS_TCP_SLAVE_BIND "$CCI_BIND"
+    upsert_env_value PV_EDGE_MANAGER_MODBUS_TCP_SLAVE_PORT 10502
+    echo "Migrating legacy CCI publication to $CCI_BIND -> 10502."
+  fi
+fi
+
 if ! compose_release config --quiet; then
   restore_compose_env
   exit 1
@@ -263,8 +275,16 @@ WEB_BIND="$(read_env_value PV_EDGE_MANAGER_WEB_BIND || true)"
 HEALTH_URL="${PV_EDGE_MANAGER_HEALTH_URL:-http://127.0.0.1:${API_BIND:-8000}/api/health}"
 WEB_URL="${PV_EDGE_MANAGER_WEB_URL:-http://127.0.0.1:${WEB_BIND:-80}/}"
 
+cci_ok() {
+  [ -f "$CCI_CHECK" ] || return 0
+  backend_id="$(compose_current ps -q backend)" || return 1
+  [ -n "$backend_id" ] || return 1
+  docker inspect --format '{{json .NetworkSettings.Ports}}' "$backend_id" |
+    python3 "$CCI_CHECK" verify "${PV_EDGE_MANAGER_CCI_STATUS_URL:-http://127.0.0.1:${API_BIND:-8000}/api/fleet-control/status}"
+}
+
 i=0
-until http_ok "$HEALTH_URL" && http_ok "$WEB_URL"; do
+until http_ok "$HEALTH_URL" && http_ok "$WEB_URL" && cci_ok; do
   i=$((i + 1))
   if [ "$i" -ge "${PV_EDGE_MANAGER_HEALTH_RETRIES:-30}" ]; then
     rollback

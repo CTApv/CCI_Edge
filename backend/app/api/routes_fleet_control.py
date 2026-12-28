@@ -3,6 +3,7 @@ from typing import Callable
 
 from fastapi import APIRouter, HTTPException
 
+from app.config import settings
 from app.schemas.fleet_control_schemas import (
     FleetControlConfidenceResponse,
     FleetControlDeviceSummaryResponse,
@@ -41,6 +42,14 @@ def update_modbus_slave_config(
     payload: ModbusTcpSlaveConfigRequest,
 ) -> FleetControlStatusResponse:
     previous_config = modbus_tcp_slave_config_service.get_config()
+    if settings.slave_docker_managed and (
+        (payload.host.strip() or "0.0.0.0") != previous_config.host
+        or payload.port != previous_config.port
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Host e porta dello slave CCI sono gestiti da Docker. Modificare compose.env e ricreare il backend.",
+        )
     runtime_reload_required = (
         previous_config.enabled != payload.enabled
         or previous_config.host != (payload.host.strip() or "0.0.0.0")
@@ -245,6 +254,8 @@ def _build_status_response() -> FleetControlStatusResponse:
     )
     return FleetControlStatusResponse(
         modbus_tcp_slave=ModbusTcpSlaveStatusResponse(
+            docker_managed=settings.slave_docker_managed,
+            docker_bind=settings.slave_docker_bind,
             enabled=config.enabled,
             cci_enabled=config.cci_enabled,
             host=config.host,

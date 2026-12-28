@@ -53,8 +53,9 @@ class ModbusTcpSlaveConfigService:
         return ModbusTcpSlaveConfig(
             enabled=bool(row["enabled"]),
             cci_enabled=bool(row["cci_enabled"]),
-            host=row["host"],
-            port=int(row["port"]),
+            # A host NIC or the CCI peer address cannot be bound inside a bridge.
+            host="0.0.0.0" if settings.slave_docker_managed else row["host"],
+            port=settings.modbus_tcp_slave_port if settings.slave_docker_managed else int(row["port"]),
             unit_id=int(row["unit_id"]),
             cci_readback_enabled=bool(row["cci_readback_enabled"]),
             cci_readback_range_percent=float(row["cci_readback_range_percent"]),
@@ -77,6 +78,9 @@ class ModbusTcpSlaveConfigService:
     ) -> ModbusTcpSlaveConfig:
         normalized_host = host.strip() or "0.0.0.0"
         normalized_port = min(max(int(port), 1), 65535)
+        if settings.slave_docker_managed:
+            normalized_host = "0.0.0.0"
+            normalized_port = settings.modbus_tcp_slave_port
         normalized_unit_id = min(max(int(unit_id), 1), 247)
         normalized_cci_readback_range_percent = round(
             min(max(float(cci_readback_range_percent), 0.0), 100.0),

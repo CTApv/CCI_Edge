@@ -149,6 +149,6 @@ Per altri device, usare comunque finestra di intervento, backup e rollback:
 
 1. stop servizio legacy `pv-edge-manager-backend`;
 2. stop nginx legacy;
-3. compose production su porte `80`, `8000`, `15020`;
+3. compose production su porte `80`, `8000` e porta CCI del sito (default nuovo impianto `10502`, vedi [runbook](../../docs/DEPLOY_RUNBOOK.md#slave-cci-in-docker))
 4. healthcheck;
 5. rollback immediato se fallisce.

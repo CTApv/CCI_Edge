@@ -2149,6 +2149,7 @@ function OperatorModbusSlaveSettingsCard({
 }) {
   const runtimeLabel = fleetControl?.modbus_tcp_slave.running ? "Online" : "Offline";
   const cciLabel = fleetControl?.modbus_tcp_slave.cci_enabled ? "CCI ON" : "CCI OFF";
+  const slave = fleetControl?.modbus_tcp_slave;
   const section = SETTINGS_SECTION_CONTENT.cci;
 
   return (
@@ -2165,6 +2166,12 @@ function OperatorModbusSlaveSettingsCard({
       </div>
       <strong>{section.title}</strong>
       <p className="operator-settings-card__description">{section.description}</p>
+      {slave?.docker_managed && (
+        <p className="operator-settings-card__description">
+          Docker · {slave.docker_bind ? "Porta pubblicata " + slave.docker_bind : "Pubblicazione da verificare sul gateway"}.
+          {" "}Host e porta interni sono gestiti da Compose. Non inserire l’IP del CCI.
+        </p>
+      )}
       <SettingsGuidanceList items={section.guidance} />
 
       <div className="operator-settings-card__status-row">
@@ -2194,7 +2201,7 @@ function OperatorModbusSlaveSettingsCard({
               type="text"
               value={draft.host}
               onChange={(event) => onChange("host", event.currentTarget.value)}
-              disabled={busy}
+              disabled={busy || slave?.docker_managed}
               placeholder="0.0.0.0"
             />
           </label>
@@ -2208,8 +2215,8 @@ function OperatorModbusSlaveSettingsCard({
               max={65535}
               value={draft.port}
               onChange={(event) => onChange("port", event.currentTarget.value)}
-              disabled={busy}
-              placeholder="15020"
+              disabled={busy || slave?.docker_managed}
+              placeholder="10502"
             />
           </label>
 

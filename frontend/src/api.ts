@@ -130,6 +130,8 @@ export type FleetTimelineEvent = {
 
 export type FleetControlStatus = {
   modbus_tcp_slave: {
+    docker_managed?: boolean;
+    docker_bind?: string | null;
     enabled: boolean;
     cci_enabled: boolean;
     host: string;

@@ -48,6 +48,8 @@ class HsmBridgeConfigRequest(BaseModel):
 
 
 class ModbusTcpSlaveStatusResponse(BaseModel):
+    docker_managed: bool = False
+    docker_bind: str | None = None
     class CciConnectionResponse(BaseModel):
         status: Literal["online", "pending", "offline"]
         active_connections: int
