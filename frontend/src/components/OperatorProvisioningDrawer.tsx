@@ -2175,6 +2175,16 @@ export function OperatorProvisioningDrawer({
                     </div>
                   </div>
                 )}
+                {selectedCatalogEntry?.protocol === "aurora" && (
+                  <div className="field">
+                    <span className="field-label">Controllo potenza Aurora</span>
+                    <div className="operator-provision-note-card">
+                      {selectedCatalogEntry.features.includes("active power limit")
+                        ? "Comando 151 disponibile. Verifica il part number del modulo e il setpoint CCI prima di aggiungerlo."
+                        : "Solo lettura. Questo profilo esclude gli indirizzi dalla modulazione CCI. Verifica il part number con la scansione RS485."}
+                    </div>
+                  </div>
+                )}
                 <div className="field">
                   <span className="field-label">Nota collegamento</span>
                   <div className="operator-provision-note-card">
@@ -2662,6 +2672,10 @@ export function OperatorProvisioningDrawer({
                     <div>
                       <span>Protocollo</span>
                       <strong>{selectedCatalogEntry?.protocol || "--"}</strong>
+                      {selectedCatalogEntry?.protocol === "aurora" && (
+                        <strong>{selectedCatalogEntry.features.includes("active power limit")
+                          ? "Modulazione disponibile" : "Solo lettura · modulazione esclusa"}</strong>
+                      )}
                     </div>
                     <div>
                       <span>Collegamento</span>

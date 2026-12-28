@@ -1572,6 +1572,8 @@ class ProtocolTestService:
             register_address = AURORA_DISCOVERY_OPCODE
             if isinstance(part_number, str) and part_number.strip() != "":
                 signature_label = f"Part number Aurora {part_number.strip().upper()}"
+                if part_number.strip("- ") == "3M05" and version_signature == "CJNN" and len(resolved_profiles) == 1:
+                    signature_label += f" · CJNN · Profilo con modulazione: {resolved_profiles[0][1]}"
                 register_address = 52
             elif isinstance(version_signature, str) and version_signature.strip() != "":
                 signature_label = f"Firma Aurora {version_signature.strip().upper()}"

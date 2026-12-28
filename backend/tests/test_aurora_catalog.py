@@ -24,6 +24,25 @@ class AuroraCatalogCoverageTests(unittest.TestCase):
         self.assertEqual(resolve_aurora_candidate_profiles("3M22")[0][1],
                          "ABB/Aurora PVI-TRIO-27.6-TL-OUTD-S2X-400")
 
+    def test_3m05_cjnn_resolves_to_control_profile_and_rack_remains_read_only(self):
+        from app.services.fleet_dispatch_service import FleetDispatchService
+        from types import SimpleNamespace
+        candidates = resolve_aurora_candidate_profiles("3M05", "CJNN")
+        self.assertEqual(candidates, (("PowerOne", "Aurora Power One PVI CENTRAL330TL", "aurora", "serial"),))
+        device = SimpleNamespace(brand="PowerOne", model="PVI-CENTRAL-300-TL-YY",
+                                 protocol="aurora", transport="serial", profile_overrides={},
+                                 connection_settings={"address": 2, "port": "/dev/ttyUSB1"})
+        service = FleetDispatchService()
+        blocked = service._resolve_target(device, 0)
+        self.assertEqual(blocked.eligibility, "ineligible")
+        self.assertIn("3M05", blocked.eligibility_reason)
+        device.model = candidates[0][1]
+        for percent in (0, 18, 100):
+            target = service._resolve_target(device, percent)
+            self.assertEqual(target.eligibility, "eligible")
+            self.assertEqual(target.command_key, "active_power_limit")
+            self.assertEqual(target.resolved_value, percent)
+
     def test_existing_profile_keys_and_commands_are_preserved(self):
         models = build_aurora_models()
         keys = [(m.brand, m.model, m.protocol, m.transport) for m in models]

@@ -1063,7 +1063,13 @@ class FleetDispatchService:
         if resolution is None:
             return _ResolvedFleetTarget(
                 eligibility="ineligible",
-                eligibility_reason="Setpoint potenza attiva non supportato dal modello.",
+                eligibility_reason=(
+                    "Profilo Aurora di sola lettura. Verificare il part number con la scansione RS485. "
+                    "Per i moduli 3M05 con firma CJNN usare il profilo Aurora Power One PVI CENTRAL330TL."
+                    if getattr(inverter_model, "protocol", None) == "aurora"
+                    and getattr(inverter_model, "model", "") == "PVI-CENTRAL-300-TL-YY"
+                    else "Setpoint potenza attiva non supportato dal modello."
+                ),
                 inverter_model=inverter_model,
                 command_point=None,
                 command_key=None,
