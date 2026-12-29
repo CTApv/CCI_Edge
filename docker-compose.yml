@@ -31,6 +31,7 @@ services:
     volumes:
       - ${PV_EDGE_MANAGER_DATA_DIR:-/var/lib/pv-edge-manager}:/var/lib/pv-edge-manager
       - ${PV_EDGE_MANAGER_LOG_DIR:-/var/log/pv-edge-manager}:/var/log/pv-edge-manager
+      - ${PV_EDGE_MANAGER_CCI_RUNTIME_DIR:-/run/pv-guardian-cci}:/run/pv-guardian-cci:ro
       - /dev:/dev
       - /sys:/sys:ro
       - /run/udev:/run/udev:ro

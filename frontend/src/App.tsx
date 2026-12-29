@@ -1,3 +1,4 @@
+import { DockerCciPort } from "./components/DockerCciPort";
 import { OperatorPowerChart } from "./components/OperatorPowerChart";
 import { GpsSettings } from "./components/Gps";
 import { Notifications } from "./components/Notifications";
@@ -2126,7 +2127,7 @@ function OperatorDeviceGridPanel({
 function OperatorModbusSlaveSettingsCard({
   fleetControl,
   draft,
-  busy,
+  busy: saving,
   dirty,
   error,
   message,
@@ -2147,6 +2148,8 @@ function OperatorModbusSlaveSettingsCard({
   onApply: () => void;
   onReset: () => void;
 }) {
+  const [portBusy, setPortBusy] = useState(false);
+  const busy = saving || portBusy;
   const runtimeLabel = fleetControl?.modbus_tcp_slave.running ? "Online" : "Offline";
   const cciLabel = fleetControl?.modbus_tcp_slave.cci_enabled ? "CCI ON" : "CCI OFF";
   const slave = fleetControl?.modbus_tcp_slave;
@@ -2166,12 +2169,10 @@ function OperatorModbusSlaveSettingsCard({
       </div>
       <strong>{section.title}</strong>
       <p className="operator-settings-card__description">{section.description}</p>
-      {slave?.docker_managed && (
-        <p className="operator-settings-card__description">
-          Docker · {slave.docker_bind ? "Porta pubblicata " + slave.docker_bind : "Pubblicazione da verificare sul gateway"}.
-          {" "}Host e porta interni sono gestiti da Compose. Non inserire l’IP del CCI.
-        </p>
-      )}
+      {slave?.docker_managed && (slave.docker_bind ? (
+        <DockerCciPort bind={slave.docker_bind} blocked={saving || dirty}
+          clients={slave.cci_connection.active_connections} onBusy={setPortBusy} />
+      ) : <p>Pubblicazione Docker da verificare sul gateway.</p>)}
       <SettingsGuidanceList items={section.guidance} />
 
       <div className="operator-settings-card__status-row">
@@ -2207,7 +2208,7 @@ function OperatorModbusSlaveSettingsCard({
           </label>
 
           <label className="field">
-            <span className="field-label">Porta slave</span>
+            <span className="field-label">{slave?.docker_managed ? "Porta interna Docker" : "Porta slave"}</span>
             <input
               className="field-control"
               type="number"

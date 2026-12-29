@@ -1,0 +1,16 @@
+[Unit]
+Description=PV Guardian CCI Docker port controller
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -B /opt/pv-edge-manager-docker/current/deployment/docker/cci_port_agent.py
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

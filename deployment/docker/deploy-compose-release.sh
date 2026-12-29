@@ -180,6 +180,10 @@ restore_compose_env_on_error() {
 trap restore_compose_env_on_error EXIT
 
 mkdir -p "$BASE_DIR/releases" "$ENV_DIR" "$RELEASE_DIR"
+if command -v flock >/dev/null 2>&1; then
+  exec 9>"$BASE_DIR/.deploy.lock"
+  flock -n 9 || { echo "Deploy or CCI port change in progress" >&2; exit 1; }
+fi
 tar -xf "$RELEASE_ARCHIVE" -C "$RELEASE_DIR"
 
 if [ ! -f "$COMPOSE_ENV" ]; then
@@ -225,7 +229,7 @@ if [ -n "$RELEASE_VERSION" ]; then
 fi
 
 CCI_CHECK="$RELEASE_DIR/deployment/docker/cci_endpoint.py"
-if [ -f "$CCI_CHECK" ]; then
+if [ -f "$CCI_CHECK" ] && [ "$(read_env_value PV_EDGE_MANAGER_MODBUS_TCP_SLAVE_EXPLICIT)" != 1 ]; then
   # Only migrate the old identical 15020 pair when SQLite explicitly requests 10502.
   CCI_BIND="$(compose_release config --format json | python3 "$CCI_CHECK" plan)"
   if [ -n "$CCI_BIND" ]; then
@@ -293,6 +297,17 @@ until http_ok "$HEALTH_URL" && http_ok "$WEB_URL" && cci_ok; do
   sleep "${PV_EDGE_MANAGER_HEALTH_INTERVAL_SECONDS:-2}"
 done
 
+# Only production owns the host control socket. Custom/pilot stacks stay read-only.
+PORT_UNIT="$CURRENT_LINK/deployment/docker/pv-guardian-cci-port.service"
+if [ "$BASE_DIR" = /opt/pv-edge-manager-docker ] &&
+   [ "$COMPOSE_ENV" = /etc/pv-edge-manager/compose.env ] &&
+   [ -d /run/systemd/system ] && [ -f "$PORT_UNIT" ]; then
+  install -m 0644 "$PORT_UNIT" /etc/systemd/system/pv-guardian-cci-port.service &&
+    systemctl daemon-reload &&
+    systemctl enable pv-guardian-cci-port.service &&
+    systemctl restart pv-guardian-cci-port.service ||
+    echo "Warning: CCI port controller unavailable" >&2
+fi
 compose_current ps
 if [ -n "$RELEASE_TAG" ]; then
   echo "PV_GUARDIAN image tag $RELEASE_TAG is active."
