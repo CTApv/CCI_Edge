@@ -30,6 +30,25 @@ class XantrexGt500Tests(unittest.TestCase):
                    side_effect=lambda *a, **kw: kw['operation'](self.client)):
             return inverter_io_service.read_telemetry(self.device, self.gateway)
 
+    def test_mppt_default_only_for_new_standard_gt500_e(self):
+        from app.schemas.device_schemas import DeviceCreate, DeviceUpdate
+
+        key = "xantrex_pvgt_control_enabled"
+        for profile in build_xantrex_gt500_models("modbus_tcp", "tcp"):
+            if profile.model not in PVGT_MODELS:
+                continue
+            expected = profile.model == GT500_E_MODELS[0]
+            self.assertIs(profile.defaults[key], expected)
+            args = dict(name="INV", brand="Xantrex", model=profile.model,
+                        protocol="modbus_tcp", transport="tcp")
+            settings = {"host": "192.168.250.1", "port": 502, "unit_id": 1}
+            created = DeviceCreate(**args, connection_settings=settings)
+            self.assertIs(created.connection_settings.get(key, False), expected)
+            disabled = DeviceCreate(**args, connection_settings={**settings, key: False})
+            self.assertIs(disabled.connection_settings[key], False)
+            updated = DeviceUpdate(**args, status="online", connection_settings=settings)
+            self.assertFalse(updated.connection_settings.get(key, False))
+
     def test_all_eight_families_are_separate_from_legacy(self):
         models = build_xantrex_gt_models('modbus_tcp', 'tcp')
         self.assertEqual({m.model for m in models}, {'GT Series', *PVGT_MODELS, *GT500_NATIVE_MODELS})

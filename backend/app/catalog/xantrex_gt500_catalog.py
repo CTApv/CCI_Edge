@@ -70,7 +70,7 @@ def build_xantrex_gt500_models(protocol: str, transport: str) -> list[InverterMo
             profiles.append(InverterModel(brand="Xantrex", model=name, protocol=protocol, transport=transport,
                 defaults={"host": "192.168.1.254", "port": 502, "unit_id": 1,
                     "timeout_seconds": 2.0, "retries": 0, "poll_interval_seconds": 15,
-                    "test_register": 0, "test_function": "holding", "test_count": 34, "xantrex_pvgt_control_enabled": False},
+                    "test_register": 0, "test_function": "holding", "test_count": 34, "xantrex_pvgt_control_enabled": name == GT500_E_MODELS[0]},
                 features=(["Telemetria GT250 E via PVGT", "Attesa dati validi sulla stessa sessione TCP",
                     "Limite MPPT 0-100% con rilettura; abilitazione esplicita sul sito"] if gt250 else ["Telemetria PVGT e stato guasti", "Limite MPPT 0-100%, passo 1%",
                     "Conferma ritardata del riferimento", "Comandi solo dopo collaudo del gateway"]),
@@ -79,7 +79,7 @@ def build_xantrex_gt500_models(protocol: str, transport: str) -> list[InverterMo
                     "field_tested": name == GT500_E_MODELS[0], "source_document": "Schneider/Xantrex 975-0582-01-01",
                     "source_version": "Giugno 2010 Rev B, tabella 1-1", "source_url": GT500_E_SOURCE,
                     "last_reviewed_at": "2026-11-27", "operational": True, "discovery_enabled": False, "scope": "pvgt_mppt_control",
-                    "notes": "Ricerca TCP mirata GT500 E con lettura completa. Firmware 0840/0C0D con comando MPPT da collaudare in campo. GT500 E collaudato su gateway Schneider XAGT10042ED, firmware inverter 0710/0C0D. Abilitare xantrex_pvgt_control_enabled solo dopo verifica della mappa sul sito. Limite corrente MPPT persistente, non APC ID 85/86; nessuna scadenza automatica. Una sola sessione TCP condivisa da polling e comandi. Guasti sospendono i comandi. Variante GI da collaudare separatamente."}))
+                    "notes": "Ricerca TCP mirata GT500 E con lettura completa. Firmware 0840/0C0D con comando MPPT da collaudare in campo. GT500 E collaudato su gateway Schneider XAGT10042ED, firmware inverter 0710/0C0D. Controllo MPPT predefinito per i nuovi GT500 E standard, opzionale per GI. Limite corrente MPPT persistente, non APC ID 85/86; nessuna scadenza automatica. Una sola sessione TCP condivisa da polling e comandi. Guasti sospendono i comandi. Variante GI da collaudare separatamente."}))
             if gt250:
                 profiles[-1].catalog_meta.update(series="GT250 E / gateway PVGT",
                     verification_status="documented_not_field_tested", field_tested=False,

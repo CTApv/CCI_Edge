@@ -36,6 +36,12 @@ class DeviceCreate(DeviceBase):
     @model_validator(mode="after")
     def validate_connection_settings(self) -> Self:
         self._validate_identity_fields()
+        from app.catalog.xantrex_gt500_catalog import GT500_E_MODELS
+
+        if (self.brand, self.model, self.protocol, self.transport) == (
+            "Xantrex", GT500_E_MODELS[0], "modbus_tcp", "tcp"
+        ):
+            self.connection_settings.setdefault("xantrex_pvgt_control_enabled", True)
         self.connection_settings = merge_model_connection_defaults(
             brand=self.brand,
             model=self.model,
