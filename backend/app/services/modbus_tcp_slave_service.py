@@ -176,6 +176,16 @@ class ModbusTcpSlaveService:
         with self._lock:
             return self._thread is not None and self._thread.is_alive() and self._server is not None
 
+    def visual_snapshot(self) -> dict:
+        """Read the local slave blocks without refreshing them or contacting a client."""
+        with self._lock:
+            return {
+                "cci_percent": self._cci_active_power_limit_percent,
+                "reactive_percent": self._reactive_power_setpoint_percent,
+                "holding": list(self._holding_registers.getValues(1, count=HOLDING_REGISTER_COUNT)),
+                "inputs": list(self._input_registers.getValues(1, count=INPUT_REGISTER_COUNT)),
+            }
+
     def reload_runtime_config(self) -> None:
         self.stop()
         if modbus_tcp_slave_config_service.get_config().enabled:

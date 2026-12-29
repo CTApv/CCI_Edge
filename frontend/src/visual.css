@@ -1,0 +1,456 @@
+.pvx {
+  --accent: #58e5be;
+  --muted: #9cafc2;
+  --line: #293b4b;
+  --panel: #12202d;
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  background: #0b141f;
+  color: #ecf4fa;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  overflow: auto;
+  color-scheme: dark;
+  font-variant-numeric: tabular-nums;
+}
+.pvx * {
+  box-sizing: border-box;
+}
+.pvx :is(h1, h2, p, pre) {
+  margin: 0;
+  color: inherit;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.pvx h1 {
+  font-size: clamp(23px, 3vw, 34px);
+  letter-spacing: -0.04em;
+}
+.pvx h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.pvx small,
+.pvx th {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--muted);
+}
+.pvx p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.pvx :is(input, textarea, select, button) {
+  min-height: 37px;
+  max-width: 100%;
+  border: 1px solid #35495b;
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: #e0e9f4;
+  background: #192a39;
+  font: inherit;
+  line-height: 1.25;
+}
+.pvx button {
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.pvx button:hover,
+.pvx button[aria-pressed="true"],
+.pvx button[aria-current="page"] {
+  background: #183c3c;
+  color: var(--accent);
+  border-color: #33635c;
+}
+.pvx button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.pvx button.xGo {
+  background: var(--accent);
+  color: #082d2a;
+  font-weight: 650;
+}
+.pvx button.xLink {
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 650;
+  min-height: 24px;
+  border: 0;
+  text-align: left;
+}
+.pvx button.xLink:hover {
+  text-decoration: underline;
+}
+.pvx :focus-visible {
+  outline: 2px solid #84bcff;
+  outline-offset: 2px;
+}
+.pvx .xLogin {
+  margin: 12vh auto 0;
+  width: min(410px, 92vw);
+  padding: 32px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 20px 70px #0005;
+}
+.pvx .xLogin small,
+.pvx .xBrand small {
+  color: var(--accent);
+  letter-spacing: 0.18em;
+}
+.pvx .xLogin label,
+.pvx .xLogin input {
+  display: block;
+  width: 100%;
+  margin: 16px 0;
+}
+.pvx .xShell {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  height: 100%;
+}
+.pvx aside {
+  padding: 26px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  border-right: 1px solid var(--line);
+  overflow: auto;
+  background: #0e1a26;
+}
+.pvx .xBrand {
+  padding-left: 12px;
+}
+.pvx .xBrand h2 {
+  font-size: 24px;
+}
+.pvx nav {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+}
+.pvx nav button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  white-space: nowrap;
+  border-color: transparent;
+  background: none;
+  min-height: 40px;
+}
+.pvx nav button span {
+  font: 11px monospace;
+  color: #96aec3;
+}
+.pvx main {
+  min-width: 0;
+  overflow: auto;
+  padding: clamp(14px, 2.4vw, 36px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-items: stretch;
+}
+.pvx main > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.pvx header,
+.pvx .xRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pvx header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 18px;
+}
+.pvx header div:last-child {
+  text-align: right;
+}
+.pvx header p {
+  margin-top: 5px;
+}
+.pvx .xRow h2 {
+  margin-right: auto;
+}
+.pvx section,
+.pvx article {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--panel);
+  padding: 18px;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pvx article {
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.pvx .xStats,
+.pvx .xGrid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.pvx .xGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
+}
+.pvx strong {
+  font-size: clamp(17px, 1.65vw, 26px);
+  font-weight: 550;
+  letter-spacing: -0.025em;
+}
+.pvx .xStats article:first-child {
+  background: linear-gradient(115deg, #15403d, #122b32);
+  border-color: #2d5a56;
+}
+.pvx .xBadge {
+  white-space: nowrap;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.pvx .xBadge:before {
+  content: "";
+  height: 7px;
+  width: 7px;
+  border-radius: 100%;
+  background: currentColor;
+}
+.pvx .ok {
+  color: var(--accent);
+}
+.pvx .bad,
+.pvx [role="alert"] {
+  color: #ffb675;
+}
+.pvx .xScroll {
+  overflow: auto;
+  max-height: 68vh;
+  min-width: 0;
+}
+.pvx table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+.pvx td,
+.pvx th {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+.pvx td:last-child {
+  white-space: normal;
+  min-width: 120px;
+  overflow-wrap: anywhere;
+}
+.pvx th {
+  position: sticky;
+  top: 0;
+  background: #1a2a3a;
+  z-index: 1;
+}
+.pvx tbody tr:hover {
+  background: #1b3040;
+}
+.pvx .xPlot svg {
+  display: block;
+  width: 100%;
+  max-height: 340px;
+  cursor: crosshair;
+  margin-top: 12px;
+}
+.pvx .xPlot text {
+  fill: var(--muted);
+  font: 12px system-ui;
+}
+.pvx .xPlot .xRow {
+  font-size: 12px;
+}
+.pvx .xDiagram {
+  text-align: center;
+  display: grid;
+  gap: 26px;
+  background: radial-gradient(#253545 1px, transparent 1px) 0 0/18px 18px;
+}
+.pvx .xDiagram > article {
+  justify-self: center;
+  min-width: 210px;
+}
+.pvx .xDiagram section,
+.pvx .xDiagram article {
+  position: relative;
+}
+.pvx .xDiagram section:before,
+.pvx .xDiagram .xGrid article:before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  height: 28px;
+  width: 2px;
+  left: 50%;
+  background: #738ca1;
+}
+.pvx .xDiagram .xGrid {
+  padding-top: 26px;
+  border-top: 2px solid #738ca1;
+  row-gap: 32px;
+}
+.pvx .xDiagram .xGrid article {
+  background: #0d1924;
+}
+.pvx .xDiagram :is(button, .xBadge) {
+  justify-self: center;
+}
+.pvx .xDiagram .xGrid article.flow:before {
+  background: repeating-linear-gradient(var(--accent) 0 6px, #34635c 6px 12px);
+  animation: pvFlow 1s linear infinite;
+}
+@keyframes pvFlow {
+  to {
+    background-position: 0 -24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pvx .xDiagram .xGrid article.flow:before {
+    animation: none;
+  }
+}
+.pvx textarea {
+  width: 100%;
+  min-height: 82px;
+}
+.pvx pre {
+  white-space: pre-wrap;
+}
+.pvx .xPrint {
+  display: none;
+}
+@media (max-width: 980px) {
+  .pvx .xStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .pvx .xShell {
+    grid-template-columns: 100%;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .pvx aside {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .pvx .xBrand {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 0;
+  }
+  .pvx .xBrand h2 {
+    font-size: 18px;
+  }
+  .pvx nav {
+    grid-column: 1/-1;
+    grid-row: 2;
+    display: flex;
+    overflow: auto;
+  }
+  .pvx main {
+    gap: 12px;
+  }
+  .pvx header div:last-child {
+    text-align: left;
+  }
+  .pvx section,
+  .pvx article {
+    padding: 12px;
+  }
+  .pvx .xPlot text {
+    font-size: 20px;
+  }
+  .pvx .xGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media print {
+  html,
+  body,
+  #root,
+  .pvx,
+  .pvx .xShell,
+  .pvx main,
+  .pvx .xScroll {
+    display: block !important;
+    position: static !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    width: 100% !important;
+  }
+  .pvx {
+    --muted: #344352;
+    --line: #bbb;
+    --panel: white;
+    color-scheme: light;
+  }
+  .pvx,
+  .pvx * {
+    background: white !important;
+    color: #111 !important;
+    box-shadow: none !important;
+  }
+  .pvx :is(aside, button, input, textarea, select) {
+    display: none !important;
+  }
+  .pvx .xPrint {
+    display: block;
+    white-space: pre-wrap;
+  }
+  .pvx td,
+  .pvx th {
+    font-size: 9px;
+    padding: 4px;
+    white-space: normal;
+    position: static;
+  }
+  .pvx td:last-child {
+    min-width: 0;
+  }
+  .pvx section {
+    border: none;
+    padding: 6px;
+  }
+  .pvx .xPlot,
+  .pvx tr {
+    break-inside: avoid;
+  }
+  .pvx .xPlot svg {
+    max-height: 170px;
+  }
+  .pvx .xPlot g[stroke] {
+    filter: brightness(0.6);
+  }
+}

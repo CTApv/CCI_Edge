@@ -2,7 +2,7 @@ import { OperatorPowerChart } from "./components/OperatorPowerChart";
 import { GpsSettings } from "./components/Gps";
 import { Notifications } from "./components/Notifications";
 import { CciBadge, CciSettings, CciSummary } from "./components/Cci";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   clearFleetControlSetpoint,
@@ -3028,12 +3028,17 @@ function OperatorSettingsPage({
     "dashboard",
   ];
 
+  const touches = useRef<number[]>([]);
   return (
     <section className="stage-panel operator-settings-page">
       <div className="stage-header operator-settings-page__header">
         <div>
           <p className="panel-kicker">Impostazioni</p>
-          <h2>Centro configurazione</h2>
+          <h2 onClick={() => {
+            const now = Date.now();
+            touches.current = [...touches.current.filter(t => now - t < 3500), now];
+            if (touches.current.length >= 5) { touches.current = []; onOpenPro(); }
+          }}>Centro configurazione</h2>
           <p className="stage-copy">
             Accesso unico alle funzioni tecniche: rete, comunicazione, health e manutenzione
             dispositivi.
@@ -3062,17 +3067,6 @@ function OperatorSettingsPage({
             {SETTINGS_SECTION_CONTENT[sectionKey].legendLabel}
           </span>
         ))}
-        <button
-          className={`settings-accent-pill operator-settings-visual-pill ${getSettingsAccentClass(
-            "dashboard",
-          )}`}
-          type="button"
-          onClick={onOpenPro}
-          title="Apri Dashboard Pro"
-        >
-          <DashboardGridIcon />
-          <span>Pro Visual</span>
-        </button>
       </div>
 
       <div className="operator-settings-grid">
@@ -5557,7 +5551,20 @@ function AppActionDialog({
   );
 }
 
+const ProVisual = lazy(() => import("./ProVisual"));
+
 export default function App() {
+  const [visual, setVisual] = useState(false);
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.ctrlKey && event.altKey && event.code === "KeyP") {
+        event.preventDefault();
+        setVisual(true);
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
   const [viewportWidth, setViewportWidth] = useState<number>(() =>
     typeof window === "undefined" ? 1440 : window.innerWidth,
   );
@@ -7006,7 +7013,7 @@ export default function App() {
   }, [selectedDeviceId]);
 
   useEffect(() => {
-    if (selectedDeviceId === null) {
+    if (visual || selectedDeviceId === null) {
       return;
     }
 
@@ -7049,7 +7056,7 @@ export default function App() {
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [selectedDeviceId]);
+  }, [selectedDeviceId, visual]);
 
   useEffect(() => {
     if (!isCompactSidebarLayout) {
@@ -7195,6 +7202,11 @@ export default function App() {
       }}
     />
   );
+
+  if (visual) return <Suspense fallback={<p>Caricamento Pro Visual...</p>}>
+    <ProVisual {...{summary, devices, fleetControl, systemHealth, deviceOverviewMap, powerHistory}} error={error || systemHealthError}
+      exit={() => setVisual(false)} />
+  </Suspense>;
 
   return (
     <CciSummary.Provider value={summary}>
@@ -7656,7 +7668,7 @@ export default function App() {
                           setIsAdvancedFleetHistoryOpen(true);
                         }}
                         onOpenPro={() => {
-                          setDashboardMode("pro");
+                          setVisual(true);
                         }}
                         onOpenPlant={openOperatorPlantView}
                         onDeleteAllDevices={() => void handleDeleteAllDevices()}
@@ -7783,7 +7795,7 @@ export default function App() {
                             <button
                               className="secondary-button inverter-scene-focus-button"
                               type="button"
-                              onClick={() => setDashboardMode("pro")}
+                              onClick={() => setVisual(true)}
                             >
                               Apri in Pro
                             </button>
@@ -7880,7 +7892,7 @@ export default function App() {
                             device={device}
                             currentPower={devicePowerMap[device.device_id]}
                             onOpenPro={() => {
-                              setDashboardMode("pro");
+                              setVisual(true);
                               setSelectedDeviceId(device.device_id);
                               setMobileStageTab("live");
                             }}
