@@ -936,7 +936,7 @@ function Panel({
               <Table heads={signal} rows={rows} />
               <h2>Valori di targa e stringhe</h2>
               <Table
-                heads="Variabile|Valore|Unit�|Qualit�"
+                heads="Variabile|Valore|Unità|Qualità"
                 rows={(o?.telemetry ?? [])
                   .filter((t) =>
                     /mppt|serial|matricola|string|rated|nominal|firmware/i.test(
@@ -1128,7 +1128,7 @@ function Panel({
             <section>
               <p>
                 Percentuali e timeout contano le osservazioni della cache in
-                sessione. Uno stesso errore pu� comparire in campioni
+                sessione. Uno stesso errore può comparire in campioni
                 consecutivi.
               </p>
               <h2>Ultimi errori osservati</h2>
