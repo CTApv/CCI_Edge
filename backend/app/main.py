@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes_sinvert_lab import router as sinvert_lab_router
 from app.api.routes_sinvert_ra1_lab import router as sinvert_ra1_lab_router
 from app.api.routes_cci_port import router as cci_port_router
+from app.services.visual_auth import router as auth_router
 from app.api.routes_visual import visual, scada
 from app.api.routes_gps import router as gps_router
 from app.api.routes_notifications import router as notifications_router
@@ -75,6 +76,7 @@ app.add_middleware(
 app.include_router(sinvert_lab_router)
 app.include_router(sinvert_ra1_lab_router)
 app.include_router(cci_port_router)
+app.include_router(auth_router)
 app.include_router(visual)
 app.include_router(scada)
 app.include_router(cci_router)

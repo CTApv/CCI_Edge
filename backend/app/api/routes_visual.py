@@ -9,6 +9,7 @@ import time
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 
+from app.services.visual_auth import visual_access
 from app.api.routes_dashboard import get_dashboard_summary, get_dashboard_power_history
 from app.api.routes_device_overview import cached_overviews
 from app.services.device_service import device_service
@@ -25,10 +26,6 @@ def authorize(scope: str, authorization: str | None):
         raise HTTPException(503, f"Configurare PV_{scope}_TOKEN sul gateway (minimo 32 caratteri).")
     if not secrets.compare_digest((authorization or "").encode(), ("Bearer " + token).encode()):
         raise HTTPException(401, "Credenziale non valida.")
-
-
-def visual_access(authorization: str | None = Header(None)):
-    authorize("VISUAL", authorization)
 
 
 def scada_access(authorization: str | None = Header(None)):

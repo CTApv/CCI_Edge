@@ -4,16 +4,13 @@ Vista tecnica locale di PV Guardian, caricata alla prima apertura. Non avvia com
 
 ## Accesso
 
-Configurare nel file di ambiente privato del backend due segreti casuali distinti di almeno 32 caratteri, senza inserirli nel repository o nella build frontend. Generarli separatamente con un gestore di segreti. Le credenziali sono indipendenti.
+In Operator premere Ctrl+Alt+P o toccare cinque volte in 3,5 secondi il titolo Centro configurazione nelle impostazioni. Inserire la password dell'utente applicativo root, separato da Linux. Cambia password richiede la password attuale e la conferma della nuova (10-256 caratteri). Il cambio revoca le altre sessioni. Dopo cinque errori in un minuto attendere prima di riprovare.
 
-- `PV_VISUAL_TOKEN` abilita la sessione tecnica e le API sotto `/api/visual`.
-- `PV_SCADA_TOKEN` abilita le sole API di acquisizione sotto `/api/v1/scada`.
+Per inizializzare o recuperare l'accesso, dalla console amministrativa del gateway eseguire `docker exec -it pv-guardian-backend python -m app.services.visual_auth`. Il file visual-auth.json accanto al database contiene sale e hash PBKDF2. Proteggere anche le copie di backup. Dopo un recupero da console riavviare il backend in manutenzione per revocare subito le sessioni attive. Nessuna password condivisa nelle immagini. Senza configurazione il login rimane disabilitato. La vecchia variabile PV_VISUAL_TOKEN non viene accettata.
 
-Il backend legge l'ambiente all'avvio. Con Docker il file è quello associato a `PV_EDGE_MANAGER_ENV_FILE`. Nella distribuzione di una nuova versione ricreare il servizio con il normale flusso di deploy. Un token assente o troppo corto produce HTTP 503 per il relativo servizio, un token errato produce HTTP 401.
+Il browser conserva la sessione solo in memoria. Durata di inattività 30 minuti. Il polling non rinnova la sessione. Le API SCADA restano separate e richiedono PV_SCADA_TOKEN, un segreto casuale di almeno 32 caratteri, nel file privato di ambiente del backend.
 
-In Operator premere Ctrl+Alt+P o toccare cinque volte in 3,5 secondi il titolo Centro configurazione nelle impostazioni. Inserire il token tecnico. La sessione termina dopo 15 minuti senza interazioni o all'uscita. Il token rimane nella memoria della pagina. La scadenza della vista non revoca il segreto sul server. Per revocarlo ruotarlo nel backend.
-
-Usare HTTPS tramite proxy o rete privata protetta. Consentire ai sistemi esterni solo GET su `/api/v1/scada/` e sottopercorsi. Le API preesistenti di Operator mantengono le proprie regole di accesso. Il token di Pro Visual non costituisce una protezione dell'intero gateway.
+Usare HTTPS tramite proxy o rete privata protetta. Consentire ai sistemi esterni solo GET su `/api/v1/scada/` e sottopercorsi. Le API preesistenti di Operator mantengono le proprie regole di accesso. Il login di Pro Visual non costituisce una protezione dell'intero gateway.
 
 ## Prova tecnica
 

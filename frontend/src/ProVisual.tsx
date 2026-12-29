@@ -1,3 +1,4 @@
+import { VisualLogin } from "./VisualLogin";
 import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
 import {
   getDashboardPowerHistory,
@@ -26,6 +27,7 @@ async function read(path: string, token: string) {
     headers: { Authorization: "Bearer " + token },
     cache: "no-store",
   });
+  if (response.status === 401) window.dispatchEvent(new Event("pv-visual-expired"));
   if (!response.ok)
     throw Error(
       (await response.json().catch(() => ({}))).detail ||
@@ -34,73 +36,11 @@ async function read(path: string, token: string) {
   return response.json();
 }
 export default function Visual(props: Props) {
-  const [session, set] = useState<{ token: string; scada: boolean } | null>(
-      null,
-    ),
-    [message, msg] = useState("");
-  const exit = useRef(props.exit);
-  exit.current = props.exit;
-  useEffect(() => {
-    if (!session) return;
-    let timer = 0;
-    const reset = () => {
-      clearTimeout(timer);
-      timer = window.setTimeout(() => exit.current(), 900000);
-    };
-    const check = setInterval(
-      () => read("session", session.token).catch(() => exit.current()),
-      300000,
-    );
-    reset();
-    window.addEventListener("pointerdown", reset);
-    window.addEventListener("keydown", reset);
-    return () => {
-      clearInterval(check);
-      clearTimeout(timer);
-      window.removeEventListener("pointerdown", reset);
-      window.removeEventListener("keydown", reset);
-    };
-  }, [session]);
   return (
     <div className="pvx">
-      {session ? (
-        <Panel {...props} {...session} />
-      ) : (
-        <form
-          className="xLogin"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const token = String(
-              new FormData(e.currentTarget).get("access"),
-            ).trim();
-            try {
-              const data = await read("session", token);
-              set({ token, scada: data.scada });
-            } catch (err) {
-              msg(String(err));
-            }
-          }}
-        >
-          <small>PV GUARDIAN / AREA TECNICA</small>
-          <h1>Pro Visual</h1>
-          <p>Sessione di sola lettura · 15 minuti di inattività</p>
-          <label>
-            Token tecnico
-            <input
-              name="access"
-              type="password"
-              autoComplete="off"
-              required
-              autoFocus
-            />
-          </label>
-          {message && <p role="alert">{message}</p>}
-          <button className="xGo">Accedi</button>{" "}
-          <button type="button" onClick={props.exit}>
-            Torna a Operator
-          </button>
-        </form>
-      )}
+      <VisualLogin exit={props.exit}>
+        {(session, close) => <Panel {...props} {...session} exit={close} />}
+      </VisualLogin>
     </div>
   );
 }
