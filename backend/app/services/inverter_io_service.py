@@ -1,5 +1,5 @@
 from app.catalog import riello_catalog
-from app.services import riello_service
+from app.services import riello_service, riello_rtu
 from app.catalog.solaredge_catalog import POWER_DRIVER
 from app.services.solaredge_power_service import solaredge_power_service
 from app.catalog.fimer_pvs_catalog import PVS_DRIVER
@@ -216,6 +216,8 @@ class InverterIoService:
         inverter_model: InverterModel,
         points: list[InverterPoint],
     ) -> TelemetryReadResult:
+        if riello_rtu.matches(device):
+            return TelemetryReadResult(riello_rtu.execute(device), riello_rtu.DRIVER)
         if (inverter_model.brand, inverter_model.model) == (riello_catalog.BRAND, riello_catalog.MODEL):
             return TelemetryReadResult(riello_service.read(device.connection_settings), riello_catalog.DRIVER)
         if inverter_model.brand == "SMA" and inverter_model.model == CORE1_MODEL:
@@ -256,6 +258,14 @@ class InverterIoService:
         point: InverterPoint,
         value: float,
     ) -> CommandWriteResult:
+        if riello_rtu.matches(device):
+            diag = dict(driver=riello_rtu.DRIVER, stub_mode=False, write_attempted=False,
+                        write_accepted=False, readback_confirmed=False, physical_execution_confirmed=False)
+            try:
+                riello_rtu.execute(device, (point, value, diag))
+                return CommandWriteResult(True, diag)
+            except Exception as exc:
+                return CommandWriteResult(False, diag, str(exc))
         if getattr(device, "brand", "") == riello_catalog.BRAND or point.protocol_meta.get("driver") == riello_catalog.DRIVER:
             return CommandWriteResult(False, {"write_attempted": False}, "Riello richiede il setpoint globale del gruppo.")
         if point.protocol_meta.get("addressed_percent"):
@@ -321,7 +331,7 @@ class InverterIoService:
         point: InverterPoint,
         value: float,
     ) -> tuple[object, ...] | None:
-        if point.protocol_meta.get("addressed_percent"):
+        if getattr(device, "brand", "") == riello_catalog.BRAND or point.protocol_meta.get("addressed_percent"):
             return None
         if getattr(device, "brand", "") == "SolarEdge" or point.protocol_meta.get("driver") == POWER_DRIVER:
             return None

@@ -28,7 +28,7 @@ def send(host, port, percent, still_current):
 def dispatch(service, devices, targets, previous, state, current):
     groups = {}
     for d in devices:
-        if (getattr(d, "brand", None), getattr(d, "model", None)) == (BRAND, MODEL):
+        if (getattr(d, "brand", None), getattr(d, "model", None)) == (BRAND, MODEL) and d.protocol == "modbus_tcp":
             groups.setdefault(d.connection_settings.get("host"), []).append(d)
     results = {}
     for host, group in groups.items():

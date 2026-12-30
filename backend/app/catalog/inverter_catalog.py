@@ -1,3 +1,4 @@
+from app.catalog.riello_rtu import build_riello_rtu
 from app.catalog.riello_catalog import build_riello
 from app.catalog.sma_core1_catalog import build_core1
 from app.catalog.csi_nidec import build_csi_nidec
@@ -3621,6 +3622,7 @@ INVERTER_CATALOG += build_site_rtu_profiles()
 INVERTER_CATALOG += build_csi_nidec()
 INVERTER_CATALOG.append(build_core1())
 INVERTER_CATALOG.append(build_riello())
+INVERTER_CATALOG.append(build_riello_rtu())
 
 
 def get_inverter_catalog() -> list[InverterModel]:
