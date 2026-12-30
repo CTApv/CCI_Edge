@@ -1,3 +1,5 @@
+from app.catalog import riello_catalog
+from app.services import riello_service
 from app.catalog.solaredge_catalog import POWER_DRIVER
 from app.services.solaredge_power_service import solaredge_power_service
 from app.catalog.fimer_pvs_catalog import PVS_DRIVER
@@ -214,6 +216,8 @@ class InverterIoService:
         inverter_model: InverterModel,
         points: list[InverterPoint],
     ) -> TelemetryReadResult:
+        if (inverter_model.brand, inverter_model.model) == (riello_catalog.BRAND, riello_catalog.MODEL):
+            return TelemetryReadResult(riello_service.read(device.connection_settings), riello_catalog.DRIVER)
         if inverter_model.brand == "SMA" and inverter_model.model == CORE1_MODEL:
             return self._read_core1(device, inverter_model, points)
         if is_ra1_device(device) or any(p.protocol_meta.get("driver")==RA1_DRIVER for p in points):
