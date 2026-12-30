@@ -1,3 +1,4 @@
+import { VisualInventory } from "./VisualInventory";
 import { VisualLogin } from "./VisualLogin";
 import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
 import {
@@ -12,6 +13,7 @@ import {
 import "./visual.css";
 
 type Props = {
+  refreshInventory: () => Promise<void>;
   summary: DashboardSummary | null;
   devices: Device[];
   fleetControl: FleetControlStatus | null;
@@ -269,6 +271,7 @@ type Meta = Record<
   }
 >;
 function Panel({
+  refreshInventory,
   summary: s,
   devices: ds,
   fleetControl: f,
@@ -280,10 +283,12 @@ function Panel({
   token,
   scada,
 }: Props & { token: string; scada: boolean }) {
+  const content = useRef<HTMLElement>(null);
   const [page, go] = useState(0),
     [chosen, pick] = useState(""),
     [query, filter] = useState(""),
     [faultOnly, issues] = useState(false);
+  useEffect(() => { content.current?.scrollTo(0, 0); }, [page]);
   const dev = ds.find((x) => x.device_id === chosen) ?? ds[0],
     id = dev?.device_id ?? "",
     o = map[id],
@@ -681,7 +686,7 @@ function Panel({
         </nav>
         <button onClick={exit}>Esci · Operator</button>
       </aside>
-      <main key={page}>
+      <main ref={content}>
         <header>
           <div>
             <small>
@@ -690,7 +695,7 @@ function Panel({
             <h1>{pages[page]}</h1>
           </div>
           <div>
-            <small>SOLA LETTURA · {when(h?.generated_at)}</small>
+            <small>AREA TECNICA · {when(h?.generated_at)}</small>
             <p>
               CCI · {text(cci?.cci_connection.status)}{" "}
               {running && " / Registrazione attiva"}
@@ -698,8 +703,23 @@ function Panel({
           </div>
         </header>
         {(problem || error) && <p role="alert">{problem || error}</p>}
+        <VisualInventory
+          devices={ds}
+          selected={page === 2 ? dev : undefined}
+          visible={page === 0 || page === 2}
+          locked={running}
+          target={f?.active_power_limit_percent ?? null}
+          refresh={refreshInventory}
+          select={(next) => {
+            change(next);
+            filter("");
+            selectArea("");
+            issues(false);
+            go(2);
+          }}
+        />
         {!ds.length && (
-          <p>Inventario vuoto. Configurare gli inverter in Operator.</p>
+          <p>Inventario vuoto. Aggiungi un inverter da Panoramica o Inverter.</p>
         )}
         {[2, 3, 6, 10].includes(page) && dev && (
           <div className="xRow">

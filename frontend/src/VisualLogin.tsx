@@ -104,7 +104,7 @@ export function VisualLogin({
     >
       <small>PV GUARDIAN / AREA TECNICA</small>
       <h1>Pro Visual</h1>
-      <p>Sola lettura · Uscita dopo 30 minuti di inattività</p>
+      <p>Gestione inverter · Uscita dopo 30 minuti di inattività</p>
       <label>
         Utente
         <input

@@ -44,7 +44,7 @@ import {
 
 type AddDeviceModalProps = {
   onClose: () => void;
-  onCreated: () => void | Promise<void>;
+  onCreated: (device: Device) => void | Promise<void>;
   prefill: DeviceDiscoveryPrefill | null;
 };
 
@@ -606,7 +606,7 @@ export function AddDeviceModal({ onClose, onCreated, prefill }: AddDeviceModalPr
     setWizardError(null);
     try {
       const device = await createDevice(buildCreatePayload(form));
-      await onCreated();
+      await onCreated(device);
       const outcome = await verifyCommissionedDevice(device.device_id);
       setCreatedDevice(device);
       setCommissioningOutcome(outcome);

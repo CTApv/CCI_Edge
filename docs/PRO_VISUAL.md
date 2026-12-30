@@ -42,3 +42,7 @@ curl -fsS -H "Authorization: Bearer $PV_SCADA_TOKEN" "$PV_BASE_URL/api/v1/scada/
 | alarms | Numero allarmi e dispositivi senza stato online |
 
 Per acquisizioni multiple preferire live. Usare sample_at per l'istante del dato, generated_at per la risposta. Verificare state, freshness e quality. Un valore mancante, scaduto o non valido non va interpretato come zero. Le serie storiche seguono le regole di aggregazione dello storico esistente.
+
+## Gestione inverter dalla v1.9.2
+
+In Panoramica e Inverter si possono aggiungere dispositivi manualmente, cercarli o avviare la configurazione multipla. In Inverter selezionare un dispositivo e aprire Configura per provare la connessione, modificarlo o rimuoverlo con doppia conferma. Durante una registrazione la gestione è sospesa. Le modifiche salvate agiscono sullo stesso inventario di Operator e possono cambiare i destinatari del controllo. Verificare i setpoint prima di procedere.

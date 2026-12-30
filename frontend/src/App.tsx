@@ -7205,7 +7205,7 @@ export default function App() {
   );
 
   if (visual) return <Suspense fallback={<p>Caricamento Pro Visual...</p>}>
-    <ProVisual {...{summary, devices, fleetControl, systemHealth, deviceOverviewMap, powerHistory}} error={error || systemHealthError}
+    <ProVisual refreshInventory={() => loadDashboardData(true)} {...{summary, devices, fleetControl, systemHealth, deviceOverviewMap, powerHistory}} error={error || systemHealthError}
       exit={() => setVisual(false)} />
   </Suspense>;
 
@@ -8266,7 +8266,7 @@ export default function App() {
       {isAddDeviceOpen ? (
         <AddDeviceModal
           onClose={closeAddDevice}
-          onCreated={loadDashboardData}
+          onCreated={() => loadDashboardData()}
           prefill={addDevicePrefill}
         />
       ) : null}
