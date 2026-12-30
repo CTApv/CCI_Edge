@@ -17,7 +17,11 @@ def parse_table(html):
     for tr in re.findall(r"<tr\b[^>]*>(.*?)</tr>", html, re.I | re.S):
         cells = [re.sub("<[^>]+>", "", cell).strip() for cell in
                  re.findall(r"<td\b[^>]*>(.*?)</td>", tr, re.I | re.S)]
+        if not cells or not cells[0].isdigit():
+            continue
         if len(cells) != 7 or cells[1] != "SIRIO-ES 100" or cells[6] != "RS485-1":
+            raise ValueError("Altri dispositivi presenti sul logger")
+        if not cells[2]:
             continue
         address = int(cells[0])
         if address in rows or not cells[2]:
@@ -44,6 +48,14 @@ def fetch(host):
         return parse_table(raw.decode("utf-8-sig"))
     finally:
         conn.close()
+
+
+def check_group(host, expected):
+    with _lock:
+        rows = fetch(host)
+        if {address: row[2] for address, row in rows.items()} != expected:
+            raise ValueError("Gruppo RS Datalogger diverso dall'inventario")
+        _cache[host] = (monotonic() + 15, rows)
 
 
 def read(settings):

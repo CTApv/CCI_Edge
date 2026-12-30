@@ -256,6 +256,8 @@ class InverterIoService:
         point: InverterPoint,
         value: float,
     ) -> CommandWriteResult:
+        if getattr(device, "brand", "") == riello_catalog.BRAND or point.protocol_meta.get("driver") == riello_catalog.DRIVER:
+            return CommandWriteResult(False, {"write_attempted": False}, "Riello richiede il setpoint globale del gruppo.")
         if point.protocol_meta.get("addressed_percent"):
             key = "slave_id" if device.transport == "serial" else "unit_id"
             target = device.connection_settings.get(key, device.connection_settings.get("slave_id"))
@@ -386,7 +388,7 @@ class InverterIoService:
         point: InverterPoint,
         value: float,
     ) -> CommandWriteResult:
-        if point.protocol_meta.get("addressed_percent"):
+        if getattr(device, "brand", "") == riello_catalog.BRAND or point.protocol_meta.get("addressed_percent"):
             return CommandWriteResult(False, {"stage": "validation", "write_attempted": False},
                                       "Il profilo richiede un comando indirizzato.")
         if getattr(device, "brand", "") == "SolarEdge" or point.protocol_meta.get("driver") == POWER_DRIVER:

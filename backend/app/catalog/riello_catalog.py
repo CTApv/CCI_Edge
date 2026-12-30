@@ -10,7 +10,12 @@ def build_riello():
         brand=BRAND, model=MODEL, protocol="modbus_tcp", transport="tcp",
         defaults={"port": 502, "unit_id": 1, "timeout_seconds": 6, "retries": 0,
                   "poll_interval_seconds": 30, "heartbeat_interval_seconds": 30},
-        features=["RS Datalogger HTTP :80", "Solo lettura", "RS485-1"],
+        features=["RS Datalogger HTTP :80", "Comando di gruppo Modbus TCP FC06", "RS485-1"],
+        command_points=[InverterPoint(
+            key="active_power_limit", label="Limite intero gruppo Riello", kind="command",
+            register_type="holding", address=0x3005, length=1, datatype="uint16", unit="%",
+            writable=True, protocol_meta={"driver": DRIVER, "min_value": 0, "max_value": 100,
+                                          "step": 1, "broadcast_supported": False})],
         telemetry_points=[
             InverterPoint(key=key, label=label, kind="telemetry", register_type="http",
                           address=column, length=1, datatype=datatype, unit=unit,
@@ -23,5 +28,5 @@ def build_riello():
             ]
         ],
         catalog_meta={"series": "SIRIO ES", "source_document": "RS Datalogger index_list.php",
-                      "notes": "Lettura HTTP su LAN. ID del logger su RS485-1. Modbus di controllo non attivo."},
+                      "notes": "Lettura HTTP su LAN. ID del logger su RS485-1. Comando unico al logger ID 0. Richiede servizio Modbus TCP attivo."},
     )

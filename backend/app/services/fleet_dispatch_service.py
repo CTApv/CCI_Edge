@@ -312,6 +312,9 @@ class FleetDispatchService:
             desired_source=desired_source,
             desired_source_priority=desired_source_priority,
         )
+        from app.services import riello_power
+        broadcast_dispatches.update(riello_power.dispatch(
+            self, devices, resolved_targets, previous_states, state, fleet_setpoint_service.get_state))
         parallel_dispatches = self._dispatch_parallel_tcp_devices(
             devices=devices,
             previous_states=previous_states,
